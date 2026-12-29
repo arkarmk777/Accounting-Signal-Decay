@@ -2,7 +2,7 @@
 
 [![Research checks](https://github.com/arkarmk777/Accounting-Signal-Decay/actions/workflows/tests.yml/badge.svg)](https://github.com/arkarmk777/Accounting-Signal-Decay/actions/workflows/tests.yml) &nbsp; Python 3.12 · CRSP · Compustat · Empirical asset pricing
 
-[Download the offline explorer](https://github.com/arkarmk777/Accounting-Signal-Decay/raw/refs/heads/main/docs/index.html) · [Research design](docs/methods.md) · [Reproduce the study](docs/replication.md) · [Aggregate data](evidence/)
+**[Open the live dashboard](https://arkarmk777.github.io/Accounting-Signal-Decay/)** · [Download the offline explorer](https://github.com/arkarmk777/Accounting-Signal-Decay/raw/refs/heads/main/docs/index.html) · [Research design](docs/methods.md) · [Reproduce the study](docs/replication.md) · [Aggregate data](evidence/)
 
 ## Does asset age still predict returns?
 
@@ -19,7 +19,7 @@ I replicated 20 accounting signals from Yan & Zheng (2017) and built a Russell 2
 
 Each row uses monthly rebalancing and a Carhart four-factor regression. The t-statistics use Newey–West standard errors with four lags. The adjusted p-values use the maximum absolute OLS t-statistic across 20 signals in 10,000 joint bootstrap draws per row. [See all 14 sensitivity checks](evidence/sensitivity.csv).
 
-**Try the comparison.** Open the downloaded HTML file or [extract the full project](https://github.com/arkarmk777/Accounting-Signal-Decay/archive/refs/heads/main.zip) and open `docs/index.html`. In **Overview**, change both the start date and weighting. In **Costs**, compare charging a higher borrow fee with excluding smaller companies. All five views run offline.
+**Try the comparison.** In [Overview](https://arkarmk777.github.io/Accounting-Signal-Decay/#overview), change the start date and stock weights. In [Costs](https://arkarmk777.github.io/Accounting-Signal-Decay/#case), compare charging a higher borrow fee with excluding smaller companies. All five views also run offline. Download the HTML file or [extract the full project](https://github.com/arkarmk777/Accounting-Signal-Decay/archive/refs/heads/main.zip) and open `docs/index.html`.
 
 ![Monthly Carhart alphas for the 20 equal-weighted signals in the Russell 2000 proxy. Asset age leads at 1.13%.](docs/signal-alpha.svg)
 

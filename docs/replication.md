@@ -4,7 +4,7 @@
 
 ## Explore without a data account
 
-Open [index.html](index.html) directly in a modern browser after extracting the repository. The entire explorer is embedded in that file. The [code guide](architecture.md) maps the source modules to the results. It makes no network requests. GitHub's file viewer displays the HTML source.
+Use the [live dashboard](https://arkarmk777.github.io/Accounting-Signal-Decay/) or open [index.html](index.html) directly in a modern browser after extracting the repository. The entire explorer is embedded in that file. The [code guide](architecture.md) maps the source modules to the results. It makes no network requests. GitHub's file viewer displays the HTML source.
 
 Run commands from the repository root with Python 3.12. To regenerate the explorer and both charts from the committed aggregate tables, use the standard library.
 
