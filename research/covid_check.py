@@ -37,18 +37,33 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy.stats import norm
 
-import macro_model as mm
-from macro_model import (
-    C,
-    COVID,
-    FACTORS,
-    MS_SWITCHING,
-    REGIME_LABELS,
-    TEST_START,
-    TRAIN_END,
-    TRAIN_START,
-    plt,
-)
+if __package__:
+    from . import macro_model as mm
+    from .macro_model import (
+        C,
+        COVID,
+        FACTORS,
+        MS_SWITCHING,
+        REGIME_LABELS,
+        TEST_START,
+        TRAIN_END,
+        TRAIN_START,
+        plt,
+    )
+else:
+    import macro_model as mm
+    from macro_model import (
+        C,
+        COVID,
+        FACTORS,
+        MS_SWITCHING,
+        REGIME_LABELS,
+        TEST_START,
+        TRAIN_END,
+        TRAIN_START,
+        plt,
+    )
+
 
 FULL, EXCL = "Full training", "Excl. COVID"
 

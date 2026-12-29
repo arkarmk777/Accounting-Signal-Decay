@@ -31,16 +31,19 @@ import zipfile
 
 import numpy as np
 import pandas as pd
-import requests
-import wrds
-from market import normalize_legacy
+
+if __package__:
+    from .market import normalize_legacy
+else:
+    from market import normalize_legacy
+
 
 CRSP_START, CRSP_END = "2012-01-01", "2025-12-31"
 FYEAR_START, FYEAR_END = 2009, 2025  # FY2012 signals need FY2011 lags + 2-yr history
 RANK_YEARS = range(2013, 2026)  # June formation years covering 2014-2025 returns
 OUT = "r2000_data"
 ZIP_NAME = "r2000_data.zip"
-os.makedirs(OUT, exist_ok=False)  # use a fresh directory for each vintage
+
 
 # ---------------------------------------------------------------------------
 # The 20 selected signals (numbering from Yan & Zheng's 40-signal list)
@@ -162,6 +165,8 @@ def parse_french_monthly(raw_csv_text):
 
 
 def download_french():
+    import requests
+
     raw_dir = os.path.join(OUT, "french_raw")
     os.makedirs(raw_dir, exist_ok=True)
     parsed = {}
@@ -298,6 +303,9 @@ def compute_signals(comp, links):
 
 # ---------------------------------------------------------------------------
 def main():
+    os.makedirs(OUT, exist_ok=False)
+    import wrds
+
     db = wrds.Connection()
     crsp_tables = db.list_tables(library="crsp")
 

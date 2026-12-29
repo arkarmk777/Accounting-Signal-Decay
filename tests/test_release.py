@@ -83,13 +83,13 @@ class ReleaseTests(unittest.TestCase):
 
     def test_sensitivity_designs(self):
         rows = build.read_table("sensitivity")
-        self.assertEqual(len(rows), 13)
+        self.assertEqual(len(rows), 14)
         self.assertEqual({(r["draws"], r["seed"]) for r in rows}, {("10000", "0")})
         pvals = {
             (r["family"], r["start"], r["statistic"], r["block_months"]): float(r["adjusted_p"])
             for r in rows
         }
-        self.assertEqual(len(pvals), 13)
+        self.assertEqual(len(pvals), 14)
         self.assertEqual(pvals["proxy_ew", "2014-01", "OLS", "1"], 0.0134)
         self.assertEqual(pvals["proxy_ew", "2014-01", "NW4", "6"], 0.0811)
         self.assertEqual(pvals["proxy_ew", "2017-01", "OLS", "1"], 0.1897)

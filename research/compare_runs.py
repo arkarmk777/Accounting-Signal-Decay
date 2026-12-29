@@ -25,7 +25,10 @@ import os
 import numpy as np
 import pandas as pd
 
-from macro_model import C, FACTORS, clark_west, plt
+if __package__:
+    from .macro_model import C, FACTORS, clark_west, plt
+else:
+    from macro_model import C, FACTORS, clark_west, plt
 
 
 def read(run, name):

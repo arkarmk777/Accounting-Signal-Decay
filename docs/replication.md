@@ -4,7 +4,7 @@
 
 ## Explore without a data account
 
-Open [index.html](index.html) directly in a modern browser after extracting the repository. The entire explorer is embedded in that file. It makes no network requests. GitHub's file viewer displays the HTML source.
+Open [index.html](index.html) directly in a modern browser after extracting the repository. The entire explorer is embedded in that file. The [code guide](architecture.md) maps the source modules to the results. It makes no network requests. GitHub's file viewer displays the HTML source.
 
 Run commands from the repository root with Python 3.12. To regenerate the explorer and both charts from the committed aggregate tables, use the standard library.
 
@@ -24,7 +24,15 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-On Windows PowerShell use `.venv\Scripts\Activate.ps1` for activation. GitHub Actions runs the complete suite without WRDS credentials. A synthetic stock panel goes through annual sorts, portfolio returns, regressions, a seeded joint bootstrap, CSV output and chart generation. Other fixtures check legacy and CIZ returns, infeasible ties, lagged weights, Newey–West estimates against statsmodels, window boundaries, compounding and stale inputs.
+On Windows PowerShell use `.venv\Scripts\Activate.ps1` for activation. Use `python -m research demo` to print a small synthetic example with 100 stocks, 48 months and 250 draws. It writes no files. Use `python -m research test` for the numerical and release checks. A separate browser check exercises all five dashboard views, filters and exported CSV content.
+
+```bash
+python -m pip install playwright==1.51.0
+python -m playwright install chromium
+python tests/explorer_browser.py
+```
+
+GitHub Actions runs the complete suite without WRDS credentials. A synthetic stock panel goes through annual sorts, portfolio returns, regressions, a seeded joint bootstrap, CSV output and chart generation. Other fixtures check legacy and CIZ returns, infeasible ties, lagged weights, Newey–West estimates against statsmodels, window boundaries, compounding and stale inputs.
 
 ## Rebuild the portfolios
 
@@ -56,7 +64,7 @@ python research/export.py
 git diff --no-index evidence private/export
 ```
 
-The comparison returns status 1 if there are differences. The export uses ten significant digits and leaves the committed evidence untouched. The original project archives reproduced all 20 aggregate CSVs at this precision. Later database revisions, especially FRED vintages and return histories, can change estimates. The WRDS downloads require authentication and were not part of this offline verification.
+The comparison returns status 1 if there are differences. The export uses ten significant digits and leaves the committed evidence untouched. The original project archives reproduced all 21 aggregate CSVs at this precision. Later database revisions, especially FRED vintages and return histories, can change estimates. The WRDS downloads require authentication and were not part of this offline verification.
 
 Each pipeline run extracts the required archives into a fresh temporary directory. The pipeline checks required filenames and validates the order of all 144 months in both weighting panels for each universe, the factor file and the costs series. Local JSON manifests record the archive digest, relevant outputs and dependencies. Export verifies all six stages before writing the tables. If a file changes, repeat the affected stage and any dependent stages. Use a fresh working directory when changing the data vintage or research code.
 
@@ -66,7 +74,7 @@ For a partial rebuild, use `python research/run.py --stage signals` or replace `
 |---|---|---|
 | `history` | Historical replication, size groups and bootstrap with seed 20261026 | `history/` |
 | `signals` | Four stock universes, 10,000 draws with seed 0, industry and time splits | `signals/`, `robustness/` |
-| `costs` | Rebuild both S08 legs and apply costs | `inputs/`, `costs/` |
+| `costs` | Rebuild both S08 legs, apply fees and test partial borrow restrictions | `inputs/`, `costs/` |
 | `validation` | Reuse completed signals and costs for the bootstrap comparisons, chronological split, proxy check and portfolio risk | `validation/` |
 | `regimes` | Reuse the completed signals stage and compare rate regimes with and without COVID | `link*/`, `scan*/`, `inventory/`, `figures/` |
 | `macro` | Fit the 2014–2022 training design and evaluate 2023–2025 | `S3/` |
@@ -90,3 +98,4 @@ All alphas are percentage points per month. A value of 0.23 represents 23 basis 
 | [Selection](../evidence/selection.csv) | Early winner, later rank and composite with and without that winner |
 | [Coverage](../evidence/coverage.csv) · [Benchmark](../evidence/benchmark.csv) | Available signals, fixed-membership estimates and the proxy comparison with IWM |
 | [Risk](../evidence/risk.csv) · [Monthly path](../evidence/risk_path.csv) · [States](../evidence/risk_states.csv) | Compounded wealth, drawdowns, trailing estimates, downside risk and conditional spread averages |
+| [Lending](../evidence/lending.csv) | Size-based fee and availability assumptions, short weight affected, estimated implementation costs and risk |

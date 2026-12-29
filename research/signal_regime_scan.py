@@ -20,8 +20,12 @@ import os
 import numpy as np
 import pandas as pd
 
-import signal_macro_link as sml
-from macro_model import COVID
+if __package__:
+    from . import signal_macro_link as sml
+    from .macro_model import COVID
+else:
+    import signal_macro_link as sml
+    from macro_model import COVID
 
 
 def holm(p):

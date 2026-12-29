@@ -21,8 +21,13 @@ import os
 import numpy as np
 import pandas as pd
 
-import macro_model as mm
-import signal_macro_link as sml
+if __package__:
+    from . import macro_model as mm
+    from . import signal_macro_link as sml
+else:
+    import macro_model as mm
+    import signal_macro_link as sml
+
 
 LIABILITY_GROWTH = ["s01", "s02", "s03", "s20", "s24", "s33"]
 

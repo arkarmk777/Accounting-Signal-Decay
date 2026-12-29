@@ -27,7 +27,11 @@ import os
 import numpy as np
 import pandas as pd
 
-import r2000_yz as yz
+if __package__:
+    from . import r2000_yz as yz
+else:
+    import r2000_yz as yz
+
 
 FF12 = [  # Ken French Siccodes12
     (

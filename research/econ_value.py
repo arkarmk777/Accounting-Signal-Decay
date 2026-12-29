@@ -48,8 +48,13 @@ import os
 import numpy as np
 import pandas as pd
 
-import macro_model as mm
-from macro_model import C, COVID, REGIME_FACTORS, plt
+if __package__:
+    from . import macro_model as mm
+    from .macro_model import C, COVID, REGIME_FACTORS, plt
+else:
+    import macro_model as mm
+    from macro_model import C, COVID, REGIME_FACTORS, plt
+
 
 N_LEG = 4  # portfolios per leg in the rotation strategy
 W_BOUNDS = (0.0, 1.5)  # market-timing weight bounds

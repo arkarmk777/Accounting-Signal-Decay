@@ -7,16 +7,17 @@ import numpy as np
 import pandas as pd
 
 if __package__:
-    from . import r2000_yz as yz, risk
+    from . import risk as risk
+    from .config import START, END, SELECTION_END, MODELS, MAIN, SGN, DRAWS, SEED
+    from .inference import nw, bootstrap
 else:
-    import r2000_yz as yz
-    import risk
+    import risk as risk
+    from config import START, END, SELECTION_END, MODELS, MAIN, SGN, DRAWS, SEED
+    from inference import nw, bootstrap
 
-MONTHS = pd.period_range(yz.START, yz.END, freq="M")
-C4 = yz.MODELS["c4"]
-DRAWS = 10_000
-SEED = 0
-SPLIT = pd.Period("2023-01", "M")
+MONTHS = pd.period_range(START, END, freq="M")
+C4 = MODELS["c4"]
+SPLIT = SELECTION_END + 1
 
 
 def read_months(path):
@@ -32,7 +33,7 @@ def selection(base, factors):
     if not base.index.equals(factors.index) or base.isna().any().any():
         raise ValueError("Selection requires complete aligned panels")
     train = base.loc[base.index < SPLIT]
-    winner = max(sorted(train.columns), key=lambda c: yz.nw(train[c], factors.loc[train.index])[0])
+    winner = max(sorted(train.columns), key=lambda c: nw(train[c], factors.loc[train.index])[0])
     others = base.drop(columns=winner)
     rows = []
     for label, frame in [
@@ -41,14 +42,14 @@ def selection(base, factors):
         ("full", base),
     ]:
         f = factors.loc[frame.index]
-        alphas = frame.apply(lambda r: yz.nw(r, f)[0])
+        alphas = frame.apply(lambda r: nw(r, f)[0])
         rank = int(alphas.rank(ascending=False, method="min")[winner])
         for name, series in [
             ("winner", frame[winner]),
             ("composite", frame.mean(axis=1)),
             ("excluding_winner", others.loc[frame.index].mean(axis=1)),
         ]:
-            a, t = yz.nw(series, f)
+            a, t = nw(series, f)
             rows.append(
                 dict(
                     period=label,
@@ -71,9 +72,9 @@ def sensitivity(panels, factors, draws=DRAWS):
 
     def trial(panel, target, family, block=1, hac=False):
         f = factors.loc[panel.index]
-        actual, maxima, _ = yz.bootstrap(panel, f, C4, draws, seed=SEED, block=block, hac=hac)
+        actual, maxima, _ = bootstrap(panel, f, C4, draws, seed=SEED, block=block, hac=hac)
         t = actual[panel.columns.get_loc(target)]
-        a, nw = yz.nw(panel[target], f)
+        a, nw_t = nw(panel[target], f)
         rows.append(
             dict(
                 target=target,
@@ -87,7 +88,7 @@ def sensitivity(panels, factors, draws=DRAWS):
                 draws=draws,
                 seed=SEED,
                 alpha=a,
-                nw_t=nw,
+                nw_t=nw_t,
                 observed_t=t,
                 adjusted_p=np.mean(maxima >= abs(t)),
             )
@@ -100,6 +101,7 @@ def sensitivity(panels, factors, draws=DRAWS):
     for block in (1, 6):
         trial(base, "s08", "proxy_ew", block, True)
     trial(panels["r2000", "vw"], "s08", "proxy_vw")
+    trial(panels["r2000", "vw"].loc["2017-01":], "s08", "proxy_vw")
     for family in ("proxy_both", "all_both"):
         joint = pd.concat(
             [
@@ -118,7 +120,7 @@ def coverage(panels, factors):
     for (u, w), panel in panels.items():
         fixed = panel.dropna(axis=1)
         counts = panel.count(axis=1)
-        a, t = yz.nw(fixed.mean(axis=1), factors)
+        a, t = nw(fixed.mean(axis=1), factors)
         rows.append(
             dict(
                 universe=u,
@@ -139,8 +141,8 @@ def evaluate(work, data):
     panels = {}
     for universe in ("r2000", "r1000", "micro", "all"):
         for weight in ("ew", "vw"):
-            ls = read_months(work / f"signals/longshort_{weight}_{universe}.csv")[yz.MAIN]
-            panels[universe, weight] = ls.mul(yz.SGN[yz.MAIN], axis=1)
+            ls = read_months(work / f"signals/longshort_{weight}_{universe}.csv")[MAIN]
+            panels[universe, weight] = ls.mul(SGN[MAIN], axis=1)
     base = panels["r2000", "ew"]
     costs = read_months(work / "costs/7_monthly_series.csv")
     if not np.allclose(base.s08, costs.gross_ls_monthly_rebal_pct):
@@ -176,7 +178,7 @@ def evaluate(work, data):
     ]:
         for label, start in (("full", MONTHS[0]), ("subsequent", SPLIT)):
             r = costs.loc[start:, col]
-            a, t = yz.nw(r, factors.loc[r.index])
+            a, t = nw(r, factors.loc[r.index])
             windows.append(
                 dict(scenario=name, period=label, alpha=a, nw_t=t, **risk.risk_summary(r))
             )

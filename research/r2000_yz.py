@@ -26,62 +26,44 @@ import argparse
 import os
 import zipfile
 from tempfile import mkdtemp
-import warnings
-
-if __package__:
-    from .market import total_returns
-else:
-    from market import total_returns
 
 import numpy as np
 import pandas as pd
 
-START, END = pd.Period("2014-01", "M"), pd.Period("2025-12", "M")
-HALF = pd.Period("2020-01", "M")
-SPLIT = pd.Period("2024-01", "M")  # macro model train/test split
-NW_LAGS = 4
-MIN_STOCKS = 50
-MIN_LEG = 0.05
+if __package__:
+    from .config import START, END, HALF, SPLIT, MAIN, SGN, PAPER, MODELS, DRAWS
+    from .portfolios import load_crsp, size_groups, load_factors, panel, legs, port_returns
+    from .inference import bootstrap, nw, ols_nw, intercept_stats
+else:
+    from config import START, END, HALF, SPLIT, MAIN, SGN, PAPER, MODELS, DRAWS
+    from portfolios import load_crsp, size_groups, load_factors, panel, legs, port_returns
+    from inference import bootstrap, nw, ols_nw, intercept_stats
 
-PAPER = pd.DataFrame(
-    [
-        ("s01", "ΔLT / LAG AT", "Liabilities and debt", 1, -8.91, -0.74),
-        ("s02", "ΔLT / LAG ICAPT", "Liabilities and debt", 2, -8.76, -0.74),
-        ("s03", "ΔLCT / LAG AT", "Liabilities and debt", 3, -8.75, -0.67),
-        ("s05", "DLC / SALE", "Liabilities and debt", 5, -8.58, -0.66),
-        ("s20", "%Δ LT", "Liabilities and debt", 20, -7.91, -0.66),
-        ("s21", "DLTIS / PPENT", "Liabilities and debt", 21, -7.83, -0.65),
-        ("s24", "ΔLCT / LAG ACT", "Liabilities and debt", 24, -7.76, -0.58),
-        ("s25", "NP / SALE", "Liabilities and debt", 25, -7.76, -0.52),
-        ("s33", "ΔDLTT / LAG AT", "Liabilities and debt", 33, -7.62, -0.53),
-        ("s06", "ΔXINT / LAG AT", "Interest expense", 6, -8.57, -0.65),
-        ("s17", "ΔXINT / LAG LT", "Interest expense", 17, -8.01, -0.57),
-        ("s31", "%Δ XINT", "Interest expense", 31, -7.63, -0.50),
-        ("s08", "DPACT / PPENT", "Fixed assets", 8, 8.38, 0.89),
-        ("s10", "%Δ PPENT", "Fixed assets", 10, -8.36, -0.83),
-        ("s39", "ΔPPENT / LAG LT", "Fixed assets", 39, -7.54, -0.72),
-        ("s07", "CEQT / MKTCAP", "Equity valuation", 7, 8.46, 0.85),
-        ("s22", "ΔCSTK / LAG XSGA", "Equity financing", 22, -7.78, -0.53),
-        ("s26", "CEQ / MKTCAP", "Equity valuation", 26, 7.71, 0.82),
-        ("s13", "ΔINVT / LAG SALE", "Inventory", 13, -8.16, -0.74),
-        ("s30", "AQS / SALE", "Acquisitions", 30, -7.65, -0.47),
-        ("sub_s23", "ΔLT / LAG PPENT", "Substitute", 23, -7.77, -0.67),
-        ("sub_s34", "ΔINVT / LAG COGS", "Substitute", 34, -7.61, -0.70),
-    ],
-    columns=["signal", "formula", "category", "paper_rank", "paper_t", "paper_alpha"],
-)
-MAIN = [s for s in PAPER["signal"] if not s.startswith("sub_")]
-SGN = np.sign(PAPER.set_index("signal")["paper_alpha"])
-MODELS = {
-    "capm": ["mktrf"],
-    "ff3": ["mktrf", "smb", "hml"],
-    "c4": ["mktrf", "smb", "hml", "umd"],
-    "ff5": ["mktrf", "smb", "hml", "rmw", "cma"],
-    "ff5m": ["mktrf", "smb", "hml", "rmw", "cma", "umd"],
-}
+__all__ = [
+    "START",
+    "END",
+    "HALF",
+    "SPLIT",
+    "MAIN",
+    "SGN",
+    "PAPER",
+    "MODELS",
+    "load_crsp",
+    "size_groups",
+    "load_factors",
+    "panel",
+    "legs",
+    "port_returns",
+    "bootstrap",
+    "nw",
+    "ols_nw",
+    "intercept_stats",
+    "resolve",
+    "run_universe",
+    "main",
+]
 
 
-# ---------------------------------------------------------------------------
 def resolve(path, out):
     if path.lower().endswith(".zip"):
         root_dir = os.path.join(out, "_data")
@@ -94,173 +76,6 @@ def resolve(path, out):
                 return root
         return dest
     return path
-
-
-def load_crsp(folder):
-    cols = ["permno", "permco", "date", "ret", "prc", "me", "siccd", "eligible", "common"]
-    df = pd.read_csv(
-        os.path.join(folder, "crsp_monthly.csv"),
-        usecols=lambda c: c in cols + ["ret_raw", "dlret"],
-        low_memory=False,
-    )
-    df["ret"] = total_returns(df)
-    df = df[df["eligible"].astype(str).str.lower().eq("true")]
-    df["month"] = pd.to_datetime(df["date"]).dt.to_period("M")
-    for c in ["ret", "prc", "me", "siccd"]:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["prc"] = df["prc"].abs()
-    df = df.sort_values(["permno", "month"]).drop_duplicates(["permno", "month"])
-    mi = df["month"].dt.year * 12 + df["month"].dt.month
-    consec = mi.groupby(df["permno"]).diff().eq(1)
-    df["me_lag"] = df.groupby("permno")["me"].shift(1).where(consec)
-    return df[["permno", "permco", "month", "ret", "prc", "me", "me_lag", "siccd", "common"]]
-
-
-def size_groups(crsp):
-    """Same ranking as the Russell proxy (company market cap at the end of May,
-    price >= $1): R1000 = ranks 1-1000, R2000 = 1001-3000, Micro = beyond 3000."""
-    d = crsp[(crsp["month"].dt.month == 5) & (crsp["prc"] >= 1)]
-    out = []
-    for t, g in d.groupby(d["month"].dt.year):
-        co = g.groupby("permco")["me"].sum()
-        co = co[co > 0].rank(ascending=False, method="first")
-        grp = pd.cut(co, [0, 1000, 3000, np.inf], labels=["r1000", "r2000rank", "micro"])
-        out.append(
-            g[["permno", "permco"]].assign(
-                formation_year=t, size_group=g["permco"].map(grp).astype(str)
-            )
-        )
-    return pd.concat(out)[["permno", "formation_year", "size_group"]]
-
-
-def load_factors(folder):
-    c4 = pd.read_csv(os.path.join(folder, "french_carhart_monthly.csv"))
-    c4.index = pd.to_datetime(c4["date"]).dt.to_period("M")
-    f5 = pd.read_csv(os.path.join(folder, "french_ff5_monthly.csv"))
-    f5.index = pd.to_datetime(f5["date"]).dt.to_period("M")
-    F = c4[["mktrf", "smb", "hml", "rf", "umd"]].join(f5[["rmw", "cma"]], how="left")
-    return F[(F.index >= START) & (F.index <= END)]
-
-
-def panel(crsp, sig, universe, sizes=None):
-    s = sig.copy()
-    s = s.sort_values("datadate").drop_duplicates(["permno", "formation_year"], keep="last")
-    s = s[s["comp_years"] >= 2]
-    if universe == "r2000":
-        s = s[s["in_r2000_proxy"].astype(str).str.lower().eq("true")]
-    elif universe in ("r1000", "micro"):
-        s = s.merge(
-            sizes[sizes["size_group"] == universe][["permno", "formation_year"]],
-            on=["permno", "formation_year"],
-        )
-    june = crsp[crsp["month"].dt.month == 6][["permno", "month", "prc", "siccd", "common"]]
-    june = june.assign(formation_year=june["month"].dt.year).drop(columns="month")
-    p = s.merge(june, on=["permno", "formation_year"])
-    sic = p["siccd"].fillna(pd.to_numeric(p["sich"], errors="coerce"))
-    p = p[~sic.between(6000, 6999) & (p["prc"] >= 1)]
-    if universe != "r2000":
-        p = p[p["common"].astype(str).str.lower().eq("true")]
-    return p.rename(columns={"formation_year": "t"})
-
-
-def legs(panel_, signal, min_stocks=MIN_STOCKS):
-    p = panel_[["permno", "t", signal]].dropna()
-    out = []
-    for t, g in p.groupby("t"):
-        if len(g) < min_stocks:
-            continue
-        r = g[signal].rank(method="average")
-        dec = np.floor(r * 10 / (len(g) + 1)).astype(int) + 1
-        cnt = dec.value_counts().sort_index()
-        need = MIN_LEG * len(g)
-        low = cnt.index[np.argmax(cnt.cumsum().values >= need)]
-        high = cnt.index[::-1][np.argmax(cnt[::-1].cumsum().values >= need)]
-        if low >= high:
-            warnings.warn(
-                f"Skipping {signal} in {t}: tied values prevent disjoint 5% legs", RuntimeWarning
-            )
-            continue
-        d = dec.clip(2, 9)
-        d[dec <= low] = 1
-        d[dec >= high] = 10
-        out.append(pd.DataFrame({"permno": g["permno"], "t": t, "dec": d}))
-    return pd.concat(out) if out else None
-
-
-def port_returns(crsp, lab):
-    c = crsp.dropna(subset=["ret"])
-    c = c.assign(t=np.where(c["month"].dt.month >= 7, c["month"].dt.year, c["month"].dt.year - 1))
-    c = c.merge(lab, on=["permno", "t"])
-    ew = c.groupby(["month", "dec"])["ret"].mean().unstack() * 100
-    cv = c[c["me_lag"] > 0].assign(rw=lambda x: x["ret"] * x["me_lag"])
-    g = cv.groupby(["month", "dec"])
-    vw = (g["rw"].sum() / g["me_lag"].sum()).unstack() * 100
-    return ew, vw
-
-
-def ols_nw(y, X, lags=NW_LAGS):
-    XtX = np.linalg.inv(X.T @ X)
-    b = XtX @ X.T @ y
-    u = y - X @ b
-    Xu = X * u[:, None]
-    S = Xu.T @ Xu
-    for L in range(1, lags + 1):
-        G = Xu[L:].T @ Xu[:-L]
-        S += (1 - L / (lags + 1)) * (G + G.T)
-    V = XtX @ S @ XtX
-    return b, b / np.sqrt(np.diag(V)), u
-
-
-def nw(y, F=None):
-    d = pd.concat([y.rename("y")] + ([F] if F is not None else []), axis=1).dropna()
-    if len(d) < 12:
-        return np.nan, np.nan
-    X = np.column_stack([np.ones(len(d))] + ([d[F.columns].values] if F is not None else []))
-    b, t, _ = ols_nw(d["y"].values.astype(float), X.astype(float))
-    return float(b[0]), float(t[0])
-
-
-def intercept_stats(x, y, hac=False):
-    """Fit multiple spreads on common regressors. Return intercepts and signed t."""
-    n, k = x.shape
-    inv = np.linalg.inv(x.T @ x)
-    coefficients = inv @ x.T @ y
-    residual = y - x @ coefficients
-    if hac:
-        # Project score vectors onto the intercept before summing Bartlett terms.
-        z = (x @ inv[0])[:, None] * residual
-        variance = (z**2).sum(0)
-        for lag in range(1, NW_LAGS + 1):
-            variance += 2 * (1 - lag / (NW_LAGS + 1)) * (z[lag:] * z[:-lag]).sum(0)
-    else:
-        variance = (residual**2).sum(0) / (n - k) * inv[0, 0]
-    if not np.isfinite(variance).all() or (variance <= 0).any():
-        raise ValueError("Undefined intercept variance. Check the return panel.")
-    return coefficients[0], coefficients[0] / np.sqrt(variance)
-
-
-def bootstrap(L, F, cols, n_boot, seed=0, *, block=1, hac=False):
-    """Resample months jointly under zero alpha. Circular blocks preserve local dependence."""
-    if not L.index.equals(F.index) or not L.index.is_unique or not L.index.is_monotonic_increasing:
-        raise ValueError("Returns and factors need the same ordered, unique months")
-    n = len(L)
-    if not 1 <= block <= n or n_boot < 1 or n <= len(cols) + 1 or L.empty:
-        raise ValueError("Invalid sample, block length or draw count")
-    Y = L.to_numpy(float)
-    X = np.column_stack([np.ones(n), F[cols].to_numpy(float)])
-    if not np.isfinite(Y).all() or not np.isfinite(X).all():
-        raise ValueError("Bootstrap requires complete series")
-    alpha, observed = intercept_stats(X, Y, hac)
-    null = Y - alpha
-    rng = np.random.default_rng(seed)
-    maxt, cnt = np.empty(n_boot), np.empty(n_boot, dtype=int)
-    offsets = np.arange(block)
-    for i in range(n_boot):
-        starts = rng.integers(n, size=((n + block - 1) // block, 1))
-        idx = (starts + offsets).ravel()[:n] % n
-        _, t = intercept_stats(X[idx], null[idx], hac)
-        maxt[i], cnt[i] = np.abs(t).max(), (np.abs(t) > 1.96).sum()
-    return observed, maxt, cnt
 
 
 def run_universe(crsp, sig, F, universe, out, sizes=None):
@@ -310,7 +125,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("data")
     ap.add_argument("--out", default="r2000_results")
-    ap.add_argument("--boot", type=int, default=10000)
+    ap.add_argument("--boot", type=int, default=DRAWS)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     folder = resolve(a.data, a.out)

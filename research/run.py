@@ -9,8 +9,10 @@ import json
 from tempfile import TemporaryDirectory
 
 if __package__:
+    from .config import DRAWS
     from .inputs import extract, fingerprint, record, verify
 else:
+    from config import DRAWS
     from inputs import extract, fingerprint, record, verify
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -75,7 +77,7 @@ def execute(args, work, folder):
         digest = fingerprint(work / "r2000_data.zip")
         data = unpack("r2000_data")
     if selected("signals"):
-        run("r2000_yz", data, "--out", "signals", "--boot", "10000")
+        run("r2000_yz", data, "--out", "signals", "--boot", str(DRAWS))
         run("r2000_robustness", data, "--results", "signals", "--out", "robustness")
         mark("signals")
     if selected("costs"):

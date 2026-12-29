@@ -83,3 +83,14 @@ The [risk scenarios](../evidence/risk.csv) use annual S08 rebalancing. Compare g
 - **Tail losses.** Monthly historical 95% value at risk is the negative fifth percentile of returns. Expected shortfall is the negative average of returns at or below that percentile. The short window has very few observations in its tail.
 - **Rolling estimates.** The [monthly path](../evidence/risk_path.csv) uses 0.5% annual borrow. Each estimate uses the trailing 12 or 36 observations through that month. Shorter histories stay blank. A 12-month Carhart regression estimates five parameters with only 12 observations, so individual points can be noisy.
 - **Market conditions.** [State averages](../evidence/risk_states.csv) split the same months by the lagged bill-rate change and separately by the sign of contemporaneous market excess returns. These are descriptive comparisons. The market return becomes known only at month-end.
+
+## 8. Vary borrowing conditions across stocks
+
+The [lending scenarios](../evidence/lending.csv) apply hypothetical fees to individual stocks. The original data do not contain historical stock-loan quotes. The test asks how much the strategy depends on one part of the short portfolio. It does not estimate the true relationship between size and borrow cost.
+
+1. Use June market equity at each formation date. Flag short-leg firms at or below the 25th percentile, keeping ties together. For January–June 2014 use the June 2013 formation. Do not use future company size to classify earlier trades.
+2. Keep the long portfolio fixed. Set the annual fee on unflagged stocks to 0.5%. Test 0.5%, 5% and 12% on flagged stocks. Weight the fees by beginning-of-month short weights, then divide by 12 for the monthly charge.
+3. In the unavailability scenario, remove flagged stocks and reallocate their weight proportionally among the remaining shorts. Charge turnover on the difference from the previous month's executed, drifted weights. Stop if no eligible stock remains.
+4. Deduct 50 basis points per dollar traded on both legs. Include opening trades in returns and omit them from the annual turnover summary. Refit Carhart alpha and the four-lag Newey–West t-statistic on each 144-month net spread.
+
+The weighted fee is the arithmetic mean of monthly portfolio-weighted annual rates. Exclusion removes 25.17% of the original short weight on average. Market impact, partial fills, recalls and changing intramonth availability remain outside the model. The 5% and 12% inputs are hypothetical stress levels.

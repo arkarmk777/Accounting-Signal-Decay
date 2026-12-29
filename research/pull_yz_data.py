@@ -50,9 +50,12 @@ import zipfile
 
 import numpy as np
 import pandas as pd
-import requests
-import wrds
-from market import normalize_legacy
+
+if __package__:
+    from .market import normalize_legacy
+else:
+    from market import normalize_legacy
+
 
 # first June formation year, last calendar year of returns
 PERIODS = {
@@ -208,6 +211,8 @@ def parse_french_monthly(raw_csv_text):
 
 
 def download_french():
+    import requests
+
     raw_dir = os.path.join(OUT, "french_raw")
     os.makedirs(raw_dir, exist_ok=True)
     parsed = {}
@@ -386,6 +391,8 @@ def compute_signals(comp, links):
 # ---------------------------------------------------------------------------
 def main(period):
     configure(period)
+    import wrds
+
     db = wrds.Connection()
     crsp_tables = db.list_tables(library="crsp")
 

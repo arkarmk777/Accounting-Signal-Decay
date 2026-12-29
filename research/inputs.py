@@ -87,7 +87,12 @@ def release_files(work, stage):
             "signals/composite_summary.csv",
             "robustness/*.csv",
         ],
-        "costs": ["costs/*.csv"],
+        "costs": [
+            "costs/*.csv",
+            "inputs/leg_holdings.csv",
+            "inputs/leg_stock_returns_monthly.csv",
+            "inputs/iwm_monthly_pct.csv",
+        ],
         "regimes": ["scan/scan_all_signals.csv", "scan_no_covid/scan_all_signals.csv"],
         "validation": ["validation/*.csv"],
         "history": ["history/alphas_full.csv"],

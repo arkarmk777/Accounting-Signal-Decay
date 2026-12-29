@@ -1,4 +1,10 @@
-# Do accounting signals survive in small-cap stocks?
+# Accounting Signal Decay in US Small Caps
+
+[![Research checks](https://github.com/arkarmk777/Accounting-Signal-Decay/actions/workflows/tests.yml/badge.svg)](https://github.com/arkarmk777/Accounting-Signal-Decay/actions/workflows/tests.yml) &nbsp; Python 3.12 · CRSP · Compustat · Empirical asset pricing
+
+[Download the offline explorer](https://github.com/arkarmk777/Accounting-Signal-Decay/raw/refs/heads/main/docs/index.html) · [Research design](docs/methods.md) · [Reproduce the study](docs/replication.md) · [Aggregate data](evidence/)
+
+## Does asset age still predict returns?
 
 **In the equal-weighted small-cap proxy, 17 of 20 signals pointed in the published direction. Only asset age passed the original 5% multiple-testing threshold.** Its estimated monthly alpha stayed near 1% when I changed the stock weights or started in the publication year. Neither alternative cleared the same threshold.
 
@@ -9,12 +15,11 @@ I replicated 20 accounting signals from Yan & Zheng (2017) and built a Russell 2
 | Equal weight, 2014–2025 | 144 | 1.13% | 3.16 | **0.0134** |
 | Value weight, 2014–2025 | 144 | 0.99% | 2.69 | 0.1006 |
 | Equal weight, 2017–2025 | 108 | 0.97% | 2.33 | 0.1897 |
+| Value weight, 2017–2025 | 108 | 0.74% | 1.72 | 0.6988 |
 
-Each row uses monthly rebalancing and a Carhart four-factor regression. The t-statistics use Newey–West standard errors with four lags. The adjusted p-values use the maximum absolute OLS t-statistic across 20 signals in 10,000 joint bootstrap draws per row. [See all 13 sensitivity checks](evidence/sensitivity.csv).
+Each row uses monthly rebalancing and a Carhart four-factor regression. The t-statistics use Newey–West standard errors with four lags. The adjusted p-values use the maximum absolute OLS t-statistic across 20 signals in 10,000 joint bootstrap draws per row. [See all 14 sensitivity checks](evidence/sensitivity.csv).
 
-**[Download the project](https://github.com/arkarmk777/Accounting-Signal-Decay/archive/refs/heads/main.zip)** and open `docs/index.html` after extracting it. Switch between test designs, adjust trading and borrowing costs, and inspect rolling alpha and risk. The explorer works offline without Python or a data subscription.
-
-[Research design](docs/methods.md) · [Reproduction guide](docs/replication.md) · [Aggregate results](evidence/) · [Automated checks](https://github.com/arkarmk777/Accounting-Signal-Decay/actions/workflows/tests.yml)
+**Try the comparison.** Open the downloaded HTML file or [extract the full project](https://github.com/arkarmk777/Accounting-Signal-Decay/archive/refs/heads/main.zip) and open `docs/index.html`. In **Overview**, change both the start date and weighting. In **Costs**, compare charging a higher borrow fee with excluding smaller companies. All five views run offline.
 
 ![Monthly Carhart alphas for the 20 equal-weighted signals in the Russell 2000 proxy. Asset age leads at 1.13%.](docs/signal-alpha.svg)
 
@@ -42,6 +47,19 @@ At 0.5% annual borrow, the [modeled net spread](evidence/risk.csv) had 17.67% an
 
 The [wealth illustration](docs/methods.md#7-measure-portfolio-risk) assumes one dollar long and one dollar short per dollar of capital. It excludes margin constraints, financing, market impact and extra costs from resetting leg sizes.
 
+### What if borrowing is expensive for only some stocks?
+
+I flagged the smallest quarter of shorted companies by June market capitalization at formation. These stocks accounted for an average of 25.17% of short exposure. In the [stress tests](evidence/lending.csv), all other stocks cost 0.5% annually to borrow.
+
+| Assumption for flagged stocks | Average annual fee across short leg | Monthly net alpha | NW t | Max drawdown |
+|---|---:|---:|---:|---:|
+| 0.5% annual fee | 0.50% | 0.92% | 2.12 | −20.39% |
+| 5% annual fee | 1.63% | 0.83% | 1.90 | −21.17% |
+| 12% annual fee | 3.39% | 0.68% | 1.57 | −22.36% |
+| Unavailable, reallocate weight | 0.50% | 0.88% | 2.05 | −17.80% |
+
+Exclusion changes holdings and raises annual turnover from 243.3% to 246.4%. Its smaller drawdown depends on which stocks remained. The scenarios use assumed borrowing conditions because historical fee and availability data were unavailable.
+
 ### Did macro conditions help?
 
 The [macro model](evidence/macro.csv) explained 46.8% of market return variation relative to the historical-mean benchmark in the 2023–2025 test period when it used same-month information. With lagged predictors, out-of-sample R² fell to 0.74%. The [asset-age alpha difference](evidence/regimes.csv) between rising-rate and other months also had a small t-statistic of −0.38. These results give little support for timing the trade with rates.
@@ -55,7 +73,14 @@ python build.py
 python -m unittest discover -s tests -p "test_release.py" -v
 ```
 
-For numerical tests and a full rebuild, see the [reproduction guide](docs/replication.md). The repository includes portfolio construction, factor regressions, bootstrapping, macro models and cost simulations in [research/](research/). Raw market data, security-level returns and holdings stay outside the release.
+After installing the [numerical dependencies](requirements.txt), try the complete stock-to-alpha calculation on synthetic data.
+
+```bash
+python -m research demo
+python -m research test
+```
+
+The [code guide](docs/architecture.md) traces the path from stock screens to the dashboard. The [reproduction guide](docs/replication.md) covers the full study. Raw market data, security-level returns and holdings stay outside the release.
 
 ## Scope
 

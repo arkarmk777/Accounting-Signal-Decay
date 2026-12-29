@@ -182,6 +182,7 @@ def build():
             "industry",
             "regimes",
             "legs",
+            "lending",
             "windows",
             "benchmark",
         ]
@@ -202,6 +203,16 @@ def build():
         f"Mean absolute replication error: {100 * mean(abs(a - b) for a, b in zip(paper, replica)):.2f} bps/month"
     )
     template = (ROOT / "presentation/explorer.html").read_text(encoding="utf-8")
+    for marker, filename in [("__STYLE__", "explorer.css"), ("__SCRIPT__", "explorer.js")]:
+        if template.count(marker) != 1:
+            raise ValueError(f"Missing or duplicate placeholder {marker}")
+        template = template.replace(
+            marker, (ROOT / "presentation" / filename).read_text(encoding="utf-8")
+        )
+    data["fit"] = {
+        "correlation": correlation(paper, replica),
+        "error": 100 * mean(abs(a - b) for a, b in zip(paper, replica)),
+    }
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     return {
         "docs/signal-alpha.svg": chart(rows),

@@ -21,99 +21,87 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-D = sys.argv[1] if len(sys.argv) > 1 else "data"
-OUT = sys.argv[2] if len(sys.argv) > 2 else "out"
-os.makedirs(OUT, exist_ok=True)
-rng = np.random.default_rng(20261026)
+if __package__:
+    from .config import HISTORY_SEED, DRAWS, PAPER as REGISTRY
+else:
+    from config import HISTORY_SEED, DRAWS, PAPER as REGISTRY
 
-# Paper Table 6: EW Carhart alpha (% per month) and t, D10 - D1, Jul 1963 - Dec 2013
 PAPER = {
-    "s01": ("dLT / lag AT", "Liability growth", -0.74, -8.91),
-    "s02": ("dLT / lag ICAPT", "Liability growth", -0.74, -8.76),
-    "s03": ("dLCT / lag AT", "Liability growth", -0.67, -8.75),
-    "s05": ("DLC / SALE", "Short-term debt", -0.66, -8.58),
-    "s06": ("dXINT / lag AT", "Interest growth", -0.65, -8.57),
-    "s07": ("CEQT / MKTCAP", "Valuation", 0.85, 8.46),
-    "s08": ("DPACT / PPENT", "PPE age", 0.89, 8.38),
-    "s10": ("%d PPENT", "Investment", -0.83, -8.36),
-    "s13": ("dINVT / lag SALE", "Investment", -0.74, -8.16),
-    "s17": ("dXINT / lag LT", "Interest growth", -0.57, -8.01),
-    "s20": ("%d LT", "Liability growth", -0.66, -7.91),
-    "s21": ("DLTIS / PPENT", "Issuance", -0.65, -7.83),
-    "s22": ("dCSTK / lag XSGA", "Issuance", -0.53, -7.78),
-    "s24": ("dLCT / lag ACT", "Liability growth", -0.58, -7.76),
-    "s25": ("NP / SALE", "Short-term debt", -0.52, -7.76),
-    "s26": ("CEQ / MKTCAP", "Valuation", 0.82, 7.71),
-    "s30": ("AQS / SALE", "Acquisitions", -0.47, -7.65),
-    "s31": ("%d XINT", "Interest growth", -0.50, -7.63),
-    "s33": ("dDLTT / lag AT", "Liability growth", -0.53, -7.62),
-    "s39": ("dPPENT / lag LT", "Investment", -0.72, -7.54),
+    r.signal: (r.formula, r.category, r.paper_alpha, r.paper_t)
+    for r in REGISTRY.sort_values("paper_rank").itertuples()
+    if not r.signal.startswith("sub_")
 }
 SIG = list(PAPER)
 SIGN = {s: np.sign(PAPER[s][2]) for s in SIG}
+SIGN["composite"] = 1.0
 FIRST, LAST = 1963, 2013
 GROUP_FIRST = 1973  # first ranking with NASDAQ in CRSP
 END = pd.Period("2013-12", "M")
 
+
 # ---------------------------------------------------------------- load
-print("loading CRSP")
-crsp = pd.read_csv(
-    f"{D}/crsp_monthly.csv",
-    usecols=["permno", "date", "ret", "prc", "me", "common", "financial"],
-    parse_dates=["date"],
-)
-crsp["ym"] = crsp["date"].dt.to_period("M")
-crsp = crsp.sort_values(["permno", "ym"]).drop_duplicates(["permno", "ym"], keep="last")
-prev_ym = crsp.groupby("permno")["ym"].shift(1)
-crsp["me_lag"] = crsp.groupby("permno")["me"].shift(1).where(prev_ym == crsp["ym"] - 1)
+def load_panels(D):
+    print("loading CRSP")
+    crsp = pd.read_csv(
+        f"{D}/crsp_monthly.csv",
+        usecols=["permno", "date", "ret", "prc", "me", "common", "financial"],
+        parse_dates=["date"],
+    )
+    crsp["ym"] = crsp["date"].dt.to_period("M")
+    crsp = crsp.sort_values(["permno", "ym"]).drop_duplicates(["permno", "ym"], keep="last")
+    prev_ym = crsp.groupby("permno")["ym"].shift(1)
+    crsp["me_lag"] = crsp.groupby("permno")["me"].shift(1).where(prev_ym == crsp["ym"] - 1)
 
-# formation-date screens: end of June of year t
-june = crsp[crsp["ym"].dt.month == 6].copy()
-june["formation_year"] = june["ym"].dt.year
-june = june[june["common"] & ~june["financial"] & (june["prc"] >= 1) & (june["me"] > 0)]
-june = june[(june["formation_year"] >= FIRST) & (june["formation_year"] <= LAST)]
-june = june[["permno", "formation_year", "me"]].rename(columns={"me": "me_june"})
+    # formation-date screens: end of June of year t
+    june = crsp[crsp["ym"].dt.month == 6].copy()
+    june["formation_year"] = june["ym"].dt.year
+    june = june[june["common"] & ~june["financial"] & (june["prc"] >= 1) & (june["me"] > 0)]
+    june = june[(june["formation_year"] >= FIRST) & (june["formation_year"] <= LAST)]
+    june = june[["permno", "formation_year", "me"]].rename(columns={"me": "me_june"})
 
-print("loading signals")
-sig = pd.read_csv(
-    f"{D}/signals_annual.csv",
-    usecols=["permno", "datadate", "formation_year", "comp_years"] + SIG,
-    parse_dates=["datadate"],
-)
-sig = (
-    sig[sig["comp_years"] >= 2]
-    .sort_values(["permno", "formation_year", "datadate"])
-    .drop_duplicates(["permno", "formation_year"], keep="last")
-)
-grp = (
-    pd.read_csv(f"{D}/size_groups.csv", usecols=["permno", "rank_year", "size_group"])
-    .drop_duplicates(["permno", "rank_year"])
-    .rename(columns={"rank_year": "formation_year"})
-)
+    print("loading signals")
+    sig = pd.read_csv(
+        f"{D}/signals_annual.csv",
+        usecols=["permno", "datadate", "formation_year", "comp_years"] + SIG,
+        parse_dates=["datadate"],
+    )
+    sig = (
+        sig[sig["comp_years"] >= 2]
+        .sort_values(["permno", "formation_year", "datadate"])
+        .drop_duplicates(["permno", "formation_year"], keep="last")
+    )
+    grp = (
+        pd.read_csv(f"{D}/size_groups.csv", usecols=["permno", "rank_year", "size_group"])
+        .drop_duplicates(["permno", "rank_year"])
+        .rename(columns={"rank_year": "formation_year"})
+    )
 
-uni = june.merge(sig, on=["permno", "formation_year"]).merge(
-    grp, on=["permno", "formation_year"], how="left"
-)
-print(
-    f"formation universe: {len(uni):,} stock-years, "
-    f"{uni.groupby('formation_year').size().mean():,.0f} a year"
-)
+    uni = june.merge(sig, on=["permno", "formation_year"]).merge(
+        grp, on=["permno", "formation_year"], how="left"
+    )
+    print(
+        f"formation universe: {len(uni):,} stock-years, "
+        f"{uni.groupby('formation_year').size().mean():,.0f} a year"
+    )
 
-# monthly holding returns: July t .. June t+1
-hold = crsp[["permno", "ym", "ret", "me_lag"]].dropna(subset=["ret"]).copy()
-hold = hold[(hold["ym"] >= pd.Period("1963-07", "M")) & (hold["ym"] <= END)]
-hold["formation_year"] = np.where(
-    hold["ym"].dt.month >= 7, hold["ym"].dt.year, hold["ym"].dt.year - 1
-)
+    # monthly holding returns: July t .. June t+1
+    hold = crsp[["permno", "ym", "ret", "me_lag"]].dropna(subset=["ret"]).copy()
+    hold = hold[(hold["ym"] >= pd.Period("1963-07", "M")) & (hold["ym"] <= END)]
+    hold["formation_year"] = np.where(
+        hold["ym"].dt.month >= 7, hold["ym"].dt.year, hold["ym"].dt.year - 1
+    )
 
-# factors (percent -> decimal)
-ff = pd.read_csv(f"{D}/french_carhart_monthly.csv", parse_dates=["date"])
-f5 = pd.read_csv(f"{D}/french_ff5_monthly.csv", parse_dates=["date"])
-ff["ym"] = ff["date"].dt.to_period("M")
-f5["ym"] = f5["date"].dt.to_period("M")
-fac = ff.drop(columns="date").merge(f5[["ym", "rmw", "cma"]], on="ym", how="left")
-fac = fac.set_index("ym")
-fac[["mktrf", "smb", "hml", "rf", "umd", "rmw", "cma"]] /= 100
+    # factors (percent -> decimal)
+    ff = pd.read_csv(f"{D}/french_carhart_monthly.csv", parse_dates=["date"])
+    f5 = pd.read_csv(f"{D}/french_ff5_monthly.csv", parse_dates=["date"])
+    ff["ym"] = ff["date"].dt.to_period("M")
+    f5["ym"] = f5["date"].dt.to_period("M")
+    fac = ff.drop(columns="date").merge(f5[["ym", "rmw", "cma"]], on="ym", how="left")
+    fac = fac.set_index("ym")
+    fac[["mktrf", "smb", "hml", "rf", "umd", "rmw", "cma"]] /= 100
+    return uni, hold, fac
+
+
 MODELS = {
     "capm": ["mktrf"],
     "ff3": ["mktrf", "smb", "hml"],
@@ -135,7 +123,7 @@ def legs(df, col):
     return leg
 
 
-def long_short(u, label):
+def long_short(hold, u, label):
     """Monthly EW and VW long-short returns for every signal in universe u."""
     out, legsize = [], []
     for s in SIG:
@@ -183,7 +171,7 @@ def regress(y, X, nw_lags=4):
     return b[0], t_ols, b[0] / np.sqrt(V[0, 0])
 
 
-def alphas(ls, start, end):
+def alphas(fac, ls, start, end):
     rows = []
     sub = ls[(ls["ym"] >= start) & (ls["ym"] <= end)]
     for (u, s), d in sub.groupby(["universe", "signal"]):
@@ -210,7 +198,7 @@ def alphas(ls, start, end):
 
 
 # ---------------------------------------------------------------- bootstrap
-def bootstrap(ls, universe, weight, start, end, model="carhart", runs=10000):
+def bootstrap(fac, rng, ls, universe, weight, start, end, model="carhart", runs=DRAWS):
     """Fama-French (2010): zero-alpha returns, months resampled jointly across signals.
     Each signal keeps its own available months (missing months are masked)."""
     d = ls[(ls["universe"] == universe) & (ls["ym"] >= start) & (ls["ym"] <= end)]
@@ -260,112 +248,127 @@ def bootstrap(ls, universe, weight, start, end, model="carhart", runs=10000):
 
 
 # ---------------------------------------------------------------- run
-print("long-short returns: all stocks")
-ls_all, leg_all = long_short(uni, "All stocks")
-parts, legparts = [ls_all], [leg_all]
-ug = uni[uni["formation_year"] >= GROUP_FIRST]
-ls73, leg73 = long_short(ug, "All stocks 1973+")
-parts.append(ls73)
-legparts.append(leg73)
-for gname in ["R1000", "R2000", "micro"]:
-    print("long-short returns:", gname)
-    group_returns, lg = long_short(ug[ug["size_group"] == gname], gname)
-    parts.append(group_returns)
-    legparts.append(lg)
-ls = pd.concat(parts, ignore_index=True)
-legsz = pd.concat(legparts, ignore_index=True)
-ls.to_csv(f"{OUT}/long_short_monthly.csv", index=False)
-legsz.to_csv(f"{OUT}/leg_sizes.csv", index=False)
+def main(D="data", OUT="out"):
+    os.makedirs(OUT, exist_ok=True)
+    rng = np.random.default_rng(HISTORY_SEED)
+    uni, hold, fac = load_panels(D)
+    print("long-short returns: all stocks")
+    ls_all, leg_all = long_short(hold, uni, "All stocks")
+    parts, legparts = [ls_all], [leg_all]
+    ug = uni[uni["formation_year"] >= GROUP_FIRST]
+    ls73, leg73 = long_short(hold, ug, "All stocks 1973+")
+    parts.append(ls73)
+    legparts.append(leg73)
+    for gname in ["R1000", "R2000", "micro"]:
+        print("long-short returns:", gname)
+        group_returns, lg = long_short(hold, ug[ug["size_group"] == gname], gname)
+        parts.append(group_returns)
+        legparts.append(lg)
+    ls = pd.concat(parts, ignore_index=True)
+    legsz = pd.concat(legparts, ignore_index=True)
+    ls.to_csv(f"{OUT}/long_short_monthly.csv", index=False)
+    legsz.to_csv(f"{OUT}/leg_sizes.csv", index=False)
 
-# composite: equal-weighted average of the 20 aligned long-short returns
-comp = (
-    ls.assign(ew=ls["ew"] * ls["signal"].map(SIGN), vw=ls["vw"] * ls["signal"].map(SIGN))
-    .groupby(["universe", "ym"])[["ew", "vw"]]
-    .mean()
-    .reset_index()
-)
-comp["signal"] = "composite"
-SIGN["composite"] = 1.0
+    # composite: equal-weighted average of the 20 aligned long-short returns
+    comp = (
+        ls.assign(ew=ls["ew"] * ls["signal"].map(SIGN), vw=ls["vw"] * ls["signal"].map(SIGN))
+        .groupby(["universe", "ym"])[["ew", "vw"]]
+        .mean()
+        .reset_index()
+    )
+    comp["signal"] = "composite"
 
-P = pd.Period
-full = alphas(pd.concat([ls, comp]), P("1963-07", "M"), END)
-full.to_csv(f"{OUT}/alphas_full.csv", index=False)
-sub1 = alphas(pd.concat([ls, comp]), P("1963-07", "M"), P("1987-12", "M"))
-sub2 = alphas(pd.concat([ls, comp]), P("1988-01", "M"), END)
-sub1["period"], sub2["period"] = "1963-1987", "1988-2013"
-pd.concat([sub1, sub2]).to_csv(f"{OUT}/alphas_subperiods.csv", index=False)
-g1 = alphas(pd.concat([ls, comp]), P("1973-07", "M"), P("1992-12", "M"))
-g2 = alphas(pd.concat([ls, comp]), P("1993-01", "M"), END)
-g1["period"], g2["period"] = "1973-1992", "1993-2013"
-pd.concat([g1, g2]).to_csv(f"{OUT}/alphas_group_subperiods.csv", index=False)
+    P = pd.Period
+    full = alphas(fac, pd.concat([ls, comp]), P("1963-07", "M"), END)
+    full.to_csv(f"{OUT}/alphas_full.csv", index=False)
+    sub1 = alphas(fac, pd.concat([ls, comp]), P("1963-07", "M"), P("1987-12", "M"))
+    sub2 = alphas(fac, pd.concat([ls, comp]), P("1988-01", "M"), END)
+    sub1["period"], sub2["period"] = "1963-1987", "1988-2013"
+    pd.concat([sub1, sub2]).to_csv(f"{OUT}/alphas_subperiods.csv", index=False)
+    g1 = alphas(fac, pd.concat([ls, comp]), P("1973-07", "M"), P("1992-12", "M"))
+    g2 = alphas(fac, pd.concat([ls, comp]), P("1993-01", "M"), END)
+    g1["period"], g2["period"] = "1973-1992", "1993-2013"
+    pd.concat([g1, g2]).to_csv(f"{OUT}/alphas_group_subperiods.csv", index=False)
 
-print("bootstrap")
-boots = []
-for u, a in [
-    ("All stocks", "1963-07"),
-    ("All stocks 1973+", "1973-07"),
-    ("R1000", "1973-07"),
-    ("R2000", "1973-07"),
-    ("micro", "1973-07"),
-]:
-    for w in ["ew", "vw"]:
-        boots.append(bootstrap(ls, u, w, P(a, "M"), END))
-bt = pd.DataFrame(boots)
-bt.to_csv(f"{OUT}/bootstrap.csv", index=False)
+    print("bootstrap")
+    boots = []
+    for u, a in [
+        ("All stocks", "1963-07"),
+        ("All stocks 1973+", "1973-07"),
+        ("R1000", "1973-07"),
+        ("R2000", "1973-07"),
+        ("micro", "1973-07"),
+    ]:
+        for w in ["ew", "vw"]:
+            boots.append(bootstrap(fac, rng, ls, u, w, P(a, "M"), END))
+    bt = pd.DataFrame(boots)
+    bt.to_csv(f"{OUT}/bootstrap.csv", index=False)
 
-# ---------------------------------------------------------------- summaries
-pd.set_option("display.width", 220)
-pd.set_option("display.max_columns", 40)
-c = full[
-    (full["weight"] == "ew") & (full["universe"] == "All stocks") & (full["signal"] != "composite")
-].copy()
-c["paper_a"] = c["signal"].map(lambda s: PAPER[s][2])
-c["paper_t"] = c["signal"].map(lambda s: PAPER[s][3])
-print("\nREPLICATION (EW Carhart, all stocks, 1963-2013)")
-print(
-    c[
-        [
-            "signal",
-            "months",
-            "paper_a",
-            "paper_t",
-            "carhart_a",
-            "carhart_t",
-            "carhart_tnw",
-            "ff3_a",
-            "capm_a",
+    # ---------------------------------------------------------------- summaries
+    pd.set_option("display.width", 220)
+    pd.set_option("display.max_columns", 40)
+    c = full[
+        (full["weight"] == "ew")
+        & (full["universe"] == "All stocks")
+        & (full["signal"] != "composite")
+    ].copy()
+    c["paper_a"] = c["signal"].map(lambda s: PAPER[s][2])
+    c["paper_t"] = c["signal"].map(lambda s: PAPER[s][3])
+    print("\nREPLICATION (EW Carhart, all stocks, 1963-2013)")
+    print(
+        c[
+            [
+                "signal",
+                "months",
+                "paper_a",
+                "paper_t",
+                "carhart_a",
+                "carhart_t",
+                "carhart_tnw",
+                "ff3_a",
+                "capm_a",
+            ]
         ]
-    ]
-    .round(2)
-    .to_string(index=False)
-)
-print(
-    "corr alpha",
-    np.corrcoef(c["paper_a"], c["carhart_a"])[0, 1].round(3),
-    "| spearman t",
-    stats.spearmanr(c["paper_t"].abs(), c["carhart_t_al"]),
-)
-print(
-    "mean |paper a|",
-    c["paper_a"].abs().mean().round(3),
-    "mean aligned ours",
-    c["carhart_a_al"].mean().round(3),
-    "median ratio",
-    (c["carhart_a_al"] / c["paper_a"].abs()).median().round(3),
-)
+        .round(2)
+        .to_string(index=False)
+    )
+    print(
+        "corr alpha",
+        np.corrcoef(c["paper_a"], c["carhart_a"])[0, 1].round(3),
+        "| spearman t",
+        stats.spearmanr(c["paper_t"].abs(), c["carhart_t_al"]),
+    )
+    print(
+        "mean |paper a|",
+        c["paper_a"].abs().mean().round(3),
+        "mean aligned ours",
+        c["carhart_a_al"].mean().round(3),
+        "median ratio",
+        (c["carhart_a_al"] / c["paper_a"].abs()).median().round(3),
+    )
 
-piv = full[full["weight"] == "ew"].pivot(index="signal", columns="universe", values="carhart_a_al")
-pivt = full[full["weight"] == "ew"].pivot(index="signal", columns="universe", values="carhart_t_al")
-print("\nEW Carhart aligned alpha by universe\n", piv.round(2))
-print("\nEW Carhart aligned t by universe\n", pivt.round(2))
-pivv = full[full["weight"] == "vw"].pivot(index="signal", columns="universe", values="carhart_a_al")
-pivvt = full[full["weight"] == "vw"].pivot(
-    index="signal", columns="universe", values="carhart_t_al"
-)
-print("\nVW Carhart aligned alpha\n", pivv.round(2), "\n", pivvt.round(2))
-print(
-    "\nleg sizes\n",
-    legsz.pivot(index="signal", columns="universe", values="stocks_per_year").round(0),
-)
-print(legsz[(legsz["short_share"] > 0.15) | (legsz["long_share"] > 0.15)].round(2))
-print("\nbootstrap\n", bt.round(3).to_string(index=False))
+    piv = full[full["weight"] == "ew"].pivot(
+        index="signal", columns="universe", values="carhart_a_al"
+    )
+    pivt = full[full["weight"] == "ew"].pivot(
+        index="signal", columns="universe", values="carhart_t_al"
+    )
+    print("\nEW Carhart aligned alpha by universe\n", piv.round(2))
+    print("\nEW Carhart aligned t by universe\n", pivt.round(2))
+    pivv = full[full["weight"] == "vw"].pivot(
+        index="signal", columns="universe", values="carhart_a_al"
+    )
+    pivvt = full[full["weight"] == "vw"].pivot(
+        index="signal", columns="universe", values="carhart_t_al"
+    )
+    print("\nVW Carhart aligned alpha\n", pivv.round(2), "\n", pivvt.round(2))
+    print(
+        "\nleg sizes\n",
+        legsz.pivot(index="signal", columns="universe", values="stocks_per_year").round(0),
+    )
+    print(legsz[(legsz["short_share"] > 0.15) | (legsz["long_share"] > 0.15)].round(2))
+    print("\nbootstrap\n", bt.round(3).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

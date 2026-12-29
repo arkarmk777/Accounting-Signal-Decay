@@ -4,87 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accounting signals | Small-cap equity research</title>
-<style>
-*{box-sizing:border-box}
-:root{--ink:#142f40;--muted:#486273;--green:#007866;--line:#d9e2e4;--paper:#f4f7f6;--red:#a83d27}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main,header>div{width:min(1140px,92%);margin:auto}
-header{background:var(--ink);color:white;padding:32px 0 36px;border-top:5px solid #60d6b6}
-h1,h2,p{margin:0}h1{font:normal clamp(33px,4.5vw,58px)/1.16 Georgia,serif;letter-spacing:-1.2px;margin:12px 0}
-header p{color:#d6e5e9;max-width:850px} .tag{letter-spacing:2px;text-transform:uppercase;font-weight:700;font-size:12px;color:var(--green)}
-header .tag{color:#73dfc5}
-h2{font:normal 29px/1.2 Georgia,serif;margin:6px 0 12px}
-.row, .metrics{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.row{justify-content:space-between}.controls{display:flex;gap:12px;flex-wrap:wrap}
-label{display:grid;gap:5px;font-weight:600;font-size:14px}
-select{border:1px solid #a9bfc5;border-radius:6px;padding:9px 26px 9px 12px;background:white;color:var(--ink);font:inherit}
-section{margin:32px 0}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.metrics div{background:white;padding:16px 22px;height:100%;color:var(--muted);font-size:14px}
-strong{display:block;color:var(--ink);font-size:clamp(25px,3vw,37px);letter-spacing:-1px;line-height:1.35}
-.panel{border:1px solid var(--line);background:white;border-radius:10px;overflow:hidden}
-table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:14px}
-th,td{padding:9px 15px;border-bottom:1px solid #e6eded}
-th{font-size:13px;background:#e9eff0;color:#38505e}
-th:first-child,td:first-child{text-align:left}
-td:first-child{font-weight:600}td small{display:inline-block;width:40px;font-size:12px;color:var(--muted)}
-tbody tr:hover{background:#f3f7f9}.pass{background:#e2f5ef;color:#005f51}
-.plot{width:36%;min-width:140px}
-.track{position:relative;height:14px;background:linear-gradient(to right,transparent calc(50% - 1px),#96aeb5 calc(50% - 1px),#96aeb5 50%,transparent 50%)}
-.bar{position:absolute;height:100%;border-radius:2px}
-.note{font-size:14px;color:var(--muted);margin:12px 0}
-.scroll{overflow:auto}
-#case{display:grid;grid-template-columns:1.2fr 1fr;padding:26px;gap:32px}
-.tuner{background:#eef5f3;border-radius:8px;padding:20px;display:grid;gap:15px}
-input{width:100%;accent-color:var(--green);margin:4px 0}output{font-weight:bold}
-#net{font-size:44px;color:var(--green);margin:18px 0 0}
-footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);font-size:14px}
-a{color:var(--green)} button{color:var(--green);background:transparent;cursor:pointer;font:inherit;border:0;text-decoration:underline}
-@media(max-width:720px){
-#case{grid-template-columns:1fr;gap:12px;padding:16px}
-.metrics div{padding:10px;font-size:12px}.plot{display:none}
-td,th{padding:8px 5px;font-size:12px}td small{display:none}header{padding:22px 0}
-strong{font-size:22px}label,select{font-size:13px}select{padding:8px 4px}.controls{gap:7px}
-h2{font-size:25px}section{margin:22px 0}
-}
-nav{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:22px;font-size:14px}
-nav a{color:#b1f9e5;text-underline-offset:5px}
-h3{margin:20px 0 8px;font-size:17px}
-section{scroll-margin:15px}
-.tile{padding:22px}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
-.duo>*{min-width:0}
-#across td:first-child{font-weight:500}
-#heat td{padding:0}
-#heat button{display:block;text-align:right;width:100%;padding:10px 14px;color:var(--ink);font-weight:600;text-decoration:none}
-#heat button[aria-pressed=true]{outline:2px solid var(--green);outline-offset:-3px}
-#heat button:hover{outline:1px solid var(--ink);outline-offset:-2px}
-#seriesChart{display:block;width:100%;height:auto;touch-action:pan-y}
-#readout{color:var(--green);font-weight:700;min-width:170px;text-align:right}
-#scrub{accent-color:#006e62}
-#risk .metrics strong{font-size:26px}
-#risk .metrics>div{padding:14px 18px}
-#sensitivity td{padding:8px 10px}
-select{max-width:100%}
-@media(max-width:820px){
-.duo{grid-template-columns:1fr}
-.tile{padding:13px}
-#heat button{padding:10px 6px}
-#risk .metrics strong{font-size:19px}
-#risk .metrics>div{padding:10px 7px}
-#sensitivity td{padding:8px 5px}
-#readout{text-align:left}
-}
-</style>
+<meta name="description" content="Compare 20 accounting signals in US equities, test the evidence for asset age and model the costs of shorting.">
+<style>__STYLE__</style>
 </head>
 <body>
-<header><div>
-<div class="tag">Empirical asset pricing &nbsp; / &nbsp; 2014–2025</div>
-<h1>Which accounting signals held up?</h1>
-<p>Twenty long–short portfolios put published accounting signals to the test. Explore how the evidence for asset age changes with portfolio weights, test dates and borrowing costs.</p>
-<nav><a href="#signals">Signals</a><a href="#validation">Robustness</a><a href="#case">Costs</a><a href="#risk">Risk</a></nav>
+<header><div class="row">
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#123f42"/><path d="M8 23V9M16 23V13M24 23V17" stroke="#b1edcc" stroke-width="4"/></svg>Accounting Signal Decay</div>
+<nav aria-label="Research sections"><a href="#overview">Overview</a><a href="#signals">Signals</a><a href="#validation">Robustness</a><a href="#case">Costs</a><a href="#risk">Risk</a></nav>
+<a class="source" href="https://github.com/arkarmk777/Accounting-Signal-Decay">GitHub →</a>
 </div></header>
 <main>
+<section id="overview">
+<div id="hero">
+<div>
+<div class="tag">US small caps &nbsp; / &nbsp; Research brief 01</div>
+<h1>Does asset age still predict returns?</h1>
+<p>Of 20 accounting signals, only asset age cleared the original multiple-testing threshold. Change the period or stock weights to see how much the evidence depends on the test.</p>
+<div class="links"><a class="cta" href="#signals">Explore all signals &nbsp; →</a>
+<a href="https://github.com/arkarmk777/Accounting-Signal-Decay/blob/main/docs/methods.md">Read the methods →</a></div>
+</div>
+<div class="panel tile" id="experiment">
+<div class="row"><h2>Asset age</h2><span class="mono">S08 &nbsp; / &nbsp; DPACT ÷ PPENT</span></div>
+<p class="note">Russell 2000 proxy · Gross monthly Carhart alpha</p>
+<div class="duo">
+<label>Study period<select id="period"><option value="2014-01">2014–2025</option><option value="2017-01">2017–2025</option></select></label>
+<label>Stock weights<select id="focusWeight"><option value="proxy_ew">Equal</option><option value="proxy_vw">Market value</option></select></label>
+</div>
+<div id="outcome" aria-live="polite">
+<div class="row"><div>Monthly alpha<strong id="focusAlpha"></strong></div><div>NW t<strong id="focusT"></strong></div><div>Adj. p<strong id="focusP"></strong></div></div>
+<div id="verdict"></div><p class="note" id="sample"></p>
+</div>
+</div>
+</div>
+<div class="panel tile" id="compareBox">
+<div class="row"><div><div class="tag">Four ways to test the same signal</div><h2>How sensitive is the result?</h2></div>
+<a href="#validation">Compare inference methods →</a></div>
+<div class="casehead"><span>Sample &amp; weighting</span><span>Monthly alpha</span><span>Adjusted p</span></div>
+<div id="compareRows"></div>
+<p class="note">Select a row to inspect its estimates. The bars show monthly alpha. The dashed line marks the 0.05 cutoff for adjusted p. Each comparison uses 10,000 joint draws and the maximum absolute OLS t across 20 signals.</p>
+</div>
+<div class="duo">
+<div class="panel tile"><div class="tag">Historical replication</div><h3>How closely did the estimates match?</h3>
+<p id="replicaSummary"></p><details><summary>Compare all 20 estimates</summary><div class="scroll"><table><thead><tr><th>Signal</th><th>Published</th><th>Replicated</th><th>Error (bp)</th></tr></thead><tbody id="replicas"></tbody></table></div>
+<p class="note">Gross monthly Carhart alphas are in the original high-minus-low direction. Error is replicated minus published, in basis points.</p></details></div>
+<div class="panel tile"><div class="tag">Implementation</div><h3>What does the short side cost?</h3><p id="costSummary"></p><div class="links"><a href="#case">Stress borrowing costs →</a><a href="#risk">Explore drawdowns →</a></div></div>
+</div>
+</section>
 <section id="signals" aria-label="Signal comparison">
 <div class="row">
 <div><div class="tag">01 &nbsp; / &nbsp; Signal comparison</div><h2>Monthly four-factor alpha</h2></div>
@@ -100,7 +65,10 @@ select{max-width:100%}
 <div>Adjusted p &lt; 0.05<strong id="passed"></strong>10,000 bootstrap draws</div>
 </div>
 <p id="explain" class="note"></p>
-<div class="panel scroll" tabindex="0" aria-label="Signal estimates sorted by alpha">
+<div id="tools"><label>Filter signals<input id="search" type="search" placeholder="e.g. S08 or fixed assets"></label>
+<label>Sort by<select id="sort"><option value="alpha">Highest alpha</option><option value="p">Lowest adjusted p</option><option value="nw">Highest NW t</option><option value="signal">Signal ID</option></select></label>
+<span id="counter" aria-live="polite"></span><button id="save">Download CSV ↓</button></div>
+<div class="panel scroll" tabindex="0" aria-label="Signal estimates">
 <table><thead><tr><th>Signal</th><th class="plot">−2% to +2% per month</th><th>Months</th><th>Alpha</th><th>NW t</th><th>Adj. p</th></tr></thead>
 <tbody id="scores"></tbody></table></div>
 <p class="note">Each portfolio buys one extreme of the accounting ratio and shorts the other. The direction follows the paper. Green rows pass the family-wise test. Newey–West t-statistics use four lags. The bootstrap uses the largest absolute OLS t-statistic in each draw.</p>
@@ -154,6 +122,14 @@ select{max-width:100%}
 <p class="note">Columns show annual borrow fees. Rows show one-way trading costs in basis points. Select any cell to update the cost calculator for the chosen rebalance schedule.</p>
 <div class="panel scroll"><table id="heat"><thead><tr><th>Cost</th><th>0.5%</th><th>2%</th><th>5%</th><th>8%</th><th>12%</th></tr></thead><tbody id="heatRows"></tbody></table></div>
 </section>
+<section id="loan" class="panel tile">
+<div class="tag">Borrowing stress tests</div>
+<h2>What if small companies are harder to short?</h2>
+<p>Each June, flag the smallest quarter of companies in the short basket by market capitalization. Change their annual fee or exclude them, then reallocate to the remaining short positions.</p>
+<p class="note">These hypothetical annual-rebalance scenarios hold one-way trading costs at 50 bps and other annual fees at 0.5%. The calculator above is separate.</p>
+<div class="scroll" tabindex="0" aria-label="Borrowing scenarios"><table><thead><tr><th>Smallest quarter</th><th>Weighted fee</th><th>Turnover / yr</th><th>Net alpha / mo</th><th>NW t</th><th>Max drawdown</th></tr></thead><tbody id="loanRows"></tbody></table></div>
+<p class="note" id="omitted"></p>
+</section>
 <section id="risk">
 <div class="tag">04 &nbsp; / &nbsp; Portfolio risk</div>
 <h2>What did the net spread look like?</h2>
@@ -183,202 +159,9 @@ select{max-width:100%}
 </div>
 <p class="note">Illustrative wealth assumes $1 long and $1 short per $1 of capital. Leg notionals reset monthly without extra costs. Margin, recalls, market impact and financing are excluded. Historical 95% VaR is the loss corresponding to the fifth percentile of monthly returns. Expected shortfall averages losses at or beyond it.</p>
 </section>
-<footer>QF600 research project · Yan &amp; Zheng (2017), selected signals from Table 6 · CRSP, Compustat, Kenneth French Data Library. The proxy uses company size ranks 1,001–3,000. <span id="benchmark"></span> All figures are historical estimates. The sample begins three years before the publication year.</footer>
+<footer><a href="https://github.com/arkarmk777/Accounting-Signal-Decay/blob/main/docs/replication.md">Reproduce the analysis →</a> &nbsp; · &nbsp; QF600 research project · Yan &amp; Zheng (2017), selected signals from Table 6 · CRSP, Compustat, Kenneth French Data Library. The proxy uses company size ranks 1,001–3,000. <span id="benchmark"></span> All figures are historical estimates. The sample begins three years before the publication year.</footer>
 </main>
-<script>
-const data = __DATA__;
-const el = id => document.getElementById(id);
-const pct = x => (x > 0 ? '+' : '') + Number(x).toFixed(2) + '%';
-const names = Object.fromEntries(data.replication.map(r => [r.signal,r.formula.replaceAll(' / ','/')]));
-function update() {
-  const match = r => r.universe === el('universe').value && r.weight === el('weight').value;
-  const rows = data.signals.filter(match).sort((a,b) => b.alpha-a.alpha);
-  const comp = data.composites.find(match), boot = data.bootstrap.find(match);
-  const pass = r => r.adjusted_p !== '' && +r.adjusted_p < .05;
-  el('alpha').textContent = pct(comp.c4_alpha);
-  el('tstat').textContent = 'Newey–West t = ' + (+comp.c4_t).toFixed(2);
-  el('positive').textContent = rows.filter(r=> +r.alpha > 0).length + ' / ' + rows.length;
-  el('passed').textContent = rows.filter(pass).length + ' / ' + boot.n_signals;
-  const cov=data.coverage.find(match);
-  el('explain').textContent=+cov.incomplete_months ?
-    'Coverage varies for '+cov.incomplete_months+' months. The composite averages '+cov.min_active+' to '+cov.max_active+
-    ' available signals. Holding the same '+cov.fixed_count+' throughout gives '+pct(cov.fixed_alpha)+' (t = '+(+cov.fixed_t).toFixed(2)+'). Only complete histories enter the bootstrap.' :
-    'All '+rows.length+' signals have '+comp.months+' monthly observations. The composite averages their signed returns.';
-  const body = el('scores');
-  body.replaceChildren();
-  rows.forEach(r => {
-    const tr = body.insertRow();
-    if (pass(r)) tr.className = 'pass';
-    const label = tr.insertCell(), code = document.createElement('small');
-    code.textContent = r.signal.toUpperCase();
-    label.append(code, names[r.signal]);
-    const plot = tr.insertCell(), track = document.createElement('div'), bar = document.createElement('div');
-    plot.className = 'plot'; track.className = 'track'; bar.className = 'bar';
-    bar.style.left = 50 + Math.min(0, r.alpha*25) + '%';
-    bar.style.width = Math.abs(r.alpha*25) + '%';
-    bar.style.background = pass(r) ? '#007866' : r.alpha >= 0 ? '#507891' : '#b54d2e';
-    track.append(bar); plot.append(track);
-    tr.insertCell().textContent = r.months;
-    tr.insertCell().textContent = pct(r.alpha);
-    tr.insertCell().textContent = (+r.nw_t).toFixed(2);
-    tr.insertCell().textContent = r.adjusted_p === '' ? '—' : (+r.adjusted_p).toFixed(4);
-  });
-}
-function scenario() {
-  const model = data.models[el('rebalance').value];
-  const cost = +el('cost').value, fee = +el('fee').value;
-  const afterTrading = model.gross - model.slope * cost/100;
-  const net = afterTrading - fee/12;
-  el('net').textContent = pct(net);
-  el('net').style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
-  el('costLabel').textContent = cost + ' bps';
-  el('feeLabel').textContent = fee.toFixed(1) + '%';
-  const [v0,v50,v100]=model.variance, z=cost/50;
-  const variance=v0*(z-1)*(z-2)/2-v50*z*(z-2)+v100*z*(z-1)/2;
-  el('detail').textContent='Net monthly alpha · NW t = '+(net/Math.sqrt(variance)).toFixed(2)+' · Gross '+pct(model.gross);
-  heatmap();
-  el('threshold').textContent = 'Break-even borrow ' + (12 * afterTrading).toFixed(1) + '%/yr';
-}
-for (const id of ['universe','weight']) el(id).onchange = update;
-for (const id of ['rebalance','cost','fee']) el(id).oninput = scenario;
-el('reset').onclick = () => {
-  el('rebalance').value = 'annual'; el('cost').value = 50; el('fee').value = .5; scenario();
-};
-function row(target, values, style='') {
-  const tr=el(target).insertRow();
-  tr.className=style;
-  for (const value of values) tr.insertCell().textContent=value;
-  return tr;
-}
-function robust() {
-  const mode=el('comparison').value;
-  const tests=data.sensitivity;
-  const base=tests.filter(r=>r.family==='proxy_ew' && r.start==='2014-01');
-  const main=base.find(r=>r.statistic==='OLS' && +r.block_months===1);
-  const later=tests.find(r=>r.start==='2017-01' && +r.block_months===1);
-  const vw=tests.find(r=>r.family==='proxy_vw');
-  let lines;
-  if (mode==='core') {
-    lines=[['Equal · 2014–25',main],['Value · 2014–25',vw],['Equal · 2017–25',later]];
-    el('method').textContent='Each weighting and window uses its own 20-signal OLS bootstrap. January 2017 starts the publication year.';
-  } else if (mode==='families') {
-    lines=[['Proxy · equal',main],['Proxy · both',tests.find(r=>r.family==='proxy_both')],
-           ['All universes',tests.find(r=>r.family==='all_both')]].map(([name,r])=>[name+' ('+r.series+')',r]);
-    el('method').textContent='The target stays equal-weighted S08. The maximum expands to both weightings, then all four universes. Only complete histories enter.';
-  } else {
-    lines=(mode==='methods'?base.filter(r=>[1,6].includes(+r.block_months)):tests.filter(r=>r.statistic==='OLS' && r.family==='proxy_ew'))
-      .map(r=>[(mode==='methods'?r.statistic:r.start.slice(0,4)+'–25')+' · '+r.block_months+' mo',r]);
-    el('method').textContent='Each draw samples the same months for all 20 signals. One month means individual draws. Longer blocks wrap around the sample. NW4 uses four-lag Newey–West t throughout.';
-  }
-  el('sensitivity').replaceChildren();
-  for(const [name,r] of lines) row('sensitivity',[name,pct(r.alpha),(+r.adjusted_p).toFixed(4)],+r.adjusted_p<.05?'pass':'');
-  el('interpret').textContent=lines.filter(([,r])=>+r.adjusted_p<.05).length+' of '+lines.length+' rows pass the 5% threshold, shown in green. Each uses 10,000 joint draws.';
-}
-function selection() {
-  const winners=data.selection.filter(r=>r.portfolio==='winner');
-  const id=winners[0].selected;
-  el('pick').textContent=names[id]+' ranks first in the selection window';
-  for(const r of winners.slice(0,2)) row('periods',[r.start.slice(0,4)+'–'+r.end.slice(2,4),r.rank,pct(r.alpha),(+r.nw_t).toFixed(2)]);
-  const full=data.selection.filter(r=>r.period==='full');
-  const summary = key => {const r=full.find(x=>x.portfolio===key);return pct(r.alpha)+' (t = '+(+r.nw_t).toFixed(2)+')';};
-  el('leaveout').textContent='Across 2014–2025, composite alpha is '+summary('composite')+' with all signals and '+summary('excluding_winner')+' without '+id.toUpperCase()+'.';
-}
-function heatmap() {
-  const model=data.models[el('rebalance').value];
-  el('heatRows').replaceChildren();
-  for(const c of [10,25,38,50,82,100]){
-    const tr=row('heatRows',[c+' bps']);
-    for(const b of [.5,2,5,8,12]){
-      const cell=tr.insertCell(), button=document.createElement('button');
-      const a=model.gross - model.slope*c/100 - b/12;
-      cell.style.backgroundColor=(a>=0?'rgba(28,161,126,':'rgba(202,87,49,')+Math.min(.41,.06+Math.abs(a)*.33)+')';
-      button.textContent=pct(a);
-      button.setAttribute('aria-label',c+' bps, '+b+'% borrow, '+pct(a)+' monthly alpha');
-      button.setAttribute('aria-pressed',+el('cost').value===c && +el('fee').value===b);
-      button.onclick=()=>{el('cost').value=c;el('fee').value=b;scenario();el('heatRows').querySelector('[aria-pressed="true"]').focus({preventScroll:true});el('net').scrollIntoView({block:'center'});};
-      cell.append(button);
-    }
-  }
-}
-function riskPanels() {
-  const net=data.risk.find(r=>r.scenario==='net' && r.period==='full');
-  for(const [name,key] of [['Max drawdown','drawdown_pct'],['Worst month','worst_pct'],['Volatility / year','vol_ann_pct'],
-                            ['Sharpe / year','sharpe_ann'],['Monthly VaR 95%','var95_pct'],['Expected shortfall','es95_pct']]){
-    const card=document.createElement('div'),value=document.createElement('strong');
-    value.textContent=(+net[key]).toFixed(2)+(key==='sharpe_ann'?'':'%');
-    card.append(name,value); el('riskCards').append(card);
-  }
-  for(const r of data.risk){
-    const label=({gross:'Gross',net:'Net',higher_borrow:'Net at 2%'})[r.scenario]+(r.period==='full'?' · 2014–25':' · 2023–25');
-    row('riskCases',[label,pct(r.alpha),(+r.nw_t).toFixed(2),(+r.drawdown_pct).toFixed(2)+'%']);
-  }
-  for(const r of data.risk_states) row('states',[r.state,r.months,pct(r.mean_pct),pct(r.worst_pct)]);
-}
-function draw() {
-  const series=data.risk_path, svg=el('seriesChart'), slider=el('scrub');
-  const what=el('measure').value, rolling=['alpha','vol','sharpe'].includes(what);
-  const key=rolling ? what+'_'+el('span').value : what;
-  el('spanLabel').style.display=rolling?'grid':'none';
-  const units={wealth:'Compounded wealth from $1 at the start of 2014.',drawdown_pct:'Decline from the highest wealth reached, including the initial $1.',
-    alpha:'Monthly Carhart intercept fitted over each trailing window. Short estimates can be noisy.',
-    vol:'Trailing standard deviation of monthly net spreads, annualized.',
-    sharpe:'Trailing annualized mean divided by annualized volatility of the net spread.'};
-  el('units').textContent=units[what];
-  const start=series.findIndex(r=>r[key]!==''), last=series.length-1;
-  slider.min=start;slider.max=last;
-  const i=Math.max(start,+slider.value);
-  const vals=series.map(r=>+r[key]);
-  const W=Math.max(280,Math.floor(svg.getBoundingClientRect().width)),H=W<500?205:258;
-  const base=what==='wealth'?1:0;
-  const low=Math.min(base,...vals.slice(start)),high=Math.max(base,...vals.slice(start));
-  const x=j=>57+(W-76)*j/last, y=v=>H-30-(v-low)/Math.max(high-low,1e-8)*(H-54);
-  const format=v=>what==='wealth'?'$'+v.toFixed(2):v.toFixed(2)+(what==='sharpe'?'':'%');
-  const color=what==='drawdown_pct'?'#ac4732':'#007866';
-  const points=vals.slice(start).map((v,j)=>x(j+start)+','+y(v)).join(' ');
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  svg.setAttribute('aria-label',units[what]);
-  svg.replaceChildren();
-  function add(tag,attr,content){
-    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
-    for(const [k,v] of Object.entries(attr))node.setAttribute(k,v);
-    if(content!==undefined)node.textContent=content;
-    svg.append(node);
-  }
-  for(let j=0;j<=4;j++){
-    const v=low+(high-low)*j/4;
-    add('line',{x1:x(0),x2:x(last),y1:y(v),y2:y(v),stroke:'#dbe6e4'});
-    add('text',{x:51,y:y(v)+4,'font-size':11,fill:'#486273','text-anchor':'end'},format(v));
-  }
-  for(let j=0;j<last;j+=W<500?48:24) add('text',{x:x(j),y:H-8,fill:'#486273','font-size':12,'text-anchor':'middle'},series[j].month.slice(0,4));
-  add('line',{x1:x(0),x2:x(last),y1:y(base),y2:y(base),stroke:'#799399','stroke-dasharray':'4 4'});
-  add('polygon',{points:x(start)+','+y(base)+' '+points+' '+x(last)+','+y(base),fill:color,opacity:.08});
-  add('polyline',{points,fill:'none',stroke:color,'stroke-width':2,'stroke-linejoin':'round'});
-  add('line',{x1:x(i),x2:x(i),y1:18,y2:H-28,stroke:'#486273','stroke-dasharray':'3 3'});
-  add('circle',{cx:x(i),cy:y(vals[i]),r:4,fill:color});
-  el('readout').textContent=series[i].month+'   /   '+format(vals[i]);
-  slider.setAttribute('aria-valuetext',el('readout').textContent);
-}
-function inspect(e){
-  const box=el('seriesChart').getBoundingClientRect();
-  el('scrub').value=Math.round((e.clientX-box.left-57)/(box.width-76)*(data.risk_path.length-1));
-  draw();
-}
-el('seriesChart').onpointermove=inspect;el('seriesChart').onclick=inspect;
-el('comparison').onchange=robust;
-el('measure').onchange=el('span').onchange=el('scrub').oninput=draw;
-window.addEventListener('resize',draw);
-const industry=data.industry.find(r=>r.strategy.includes('FF12'));
-const publication=data.windows.find(r=>r.strategy.startsWith('Composite') && r.period.startsWith('2017'));
-el('checks').textContent='In the equal-weighted proxy, sorting within industries gives S08 a monthly alpha of '+pct(industry.c4_alpha)+
-  ' (t = '+(+industry.c4_t).toFixed(2)+'). The rising-rate difference has t = '+(+data.regimes[0].t_diff).toFixed(2)+
-  '. Across all 20 signals, composite alpha from 2017 onward is '+pct(publication.c4_alpha)+' (t = '+(+publication.c4_t).toFixed(2)+').';
-riskPanels();selection();robust();draw();
-
-const benchmark=data.benchmark[0];
-el('benchmark').textContent='The value-weighted proxy and IWM have a monthly return correlation of '+(+benchmark.correlation).toFixed(3)+
-  ' and annualized tracking error of '+(+benchmark.tracking_error_ann_pct).toFixed(2)+'%.';
-el('shortShare').textContent='With annual rebalancing the short side contributes '+Math.round(-100*data.legs[1].c4_alpha_pct_m/data.legs[2].c4_alpha_pct_m)+'% of gross alpha.';
-update(); scenario();
-</script>
+<script>const data = __DATA__;</script>
+<script>__SCRIPT__</script>
 </body>
 </html>

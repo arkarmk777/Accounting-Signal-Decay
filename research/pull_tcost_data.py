@@ -38,7 +38,6 @@ import zipfile
 
 import numpy as np
 import pandas as pd
-import wrds
 
 OUT = "tcost_data"
 ZIP_NAME = "tcost_data.zip"
@@ -476,6 +475,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
 
     permnos, links = load_universe(a.data, a.universe)
+    import wrds
+
     db = wrds.Connection()
 
     liq = pull_crsp_daily(db, permnos, a.start, a.end, a.keep_daily)

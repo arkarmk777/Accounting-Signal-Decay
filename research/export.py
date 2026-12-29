@@ -120,6 +120,11 @@ def export(work, out):
         write(name, pd.read_csv(work / "validation" / (name + ".csv"))[columns.split()])
     for name, path, columns in [
         (
+            "lending",
+            "costs/8_lending_stress",
+            "scenario months targeted_pct omitted_pct weighted_fee_pct turnover_pct alpha nw_t drawdown_pct",
+        ),
+        (
             "windows",
             "robustness/3_post_sample_vs_post_publication",
             "strategy period months c4_alpha c4_t",

@@ -23,16 +23,23 @@ Alphas: Carhart four-factor (official Ken French factors), Newey-West t, 4 lags.
 
 import argparse
 import os
-import sys
 
 import numpy as np
 import pandas as pd
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-
-START, END = pd.Period("2014-01", "M"), pd.Period("2025-12", "M")
-C4 = ["mktrf", "smb", "hml", "umd"]
+if __package__:
+    from . import portfolios as R
+    from .config import START, END, MODELS
+    from .inference import nw
+    from .implementation import leg_returns, net
+    from .lending import stress_tests
+else:
+    import portfolios as R
+    from config import START, END, MODELS
+    from inference import nw
+    from implementation import leg_returns, net
+    from lending import stress_tests
+C4 = MODELS["c4"]
 ONE_WAY = {
     "0.10%": 0.0010,
     "0.25%": 0.0025,
@@ -47,34 +54,10 @@ BASE_ONE_WAY, BASE_BORROW = 0.005, 0.005
 
 
 # ---------------------------------------------------------------------------
-# Statistics
-# ---------------------------------------------------------------------------
-def ols_nw(y, X, lags=4):
-    XtX = np.linalg.inv(X.T @ X)
-    b = XtX @ X.T @ y
-    u = y - X @ b
-    Xu = X * u[:, None]
-    S = Xu.T @ Xu
-    for L in range(1, lags + 1):
-        G = Xu[L:].T @ Xu[:-L]
-        S += (1 - L / (lags + 1)) * (G + G.T)
-    V = XtX @ S @ XtX
-    return b, b / np.sqrt(np.diag(V))
-
-
-def nw(y, F=None):
-    d = pd.concat([y.rename("y")] + ([F] if F is not None else []), axis=1).dropna()
-    X = np.column_stack([np.ones(len(d))] + ([d[F.columns].values] if F is not None else []))
-    b, t = ols_nw(d["y"].values.astype(float), X.astype(float))
-    return float(b[0]), float(t[0])
-
-
-# ---------------------------------------------------------------------------
 # Inputs
 # ---------------------------------------------------------------------------
 def build_inputs(full, inputs):
     """Rebuild legs from the full data with r2000_yz.py and save slim inputs."""
-    import r2000_yz as R
 
     os.makedirs(inputs, exist_ok=True)
     crsp = R.load_crsp(full)
@@ -139,44 +122,6 @@ def load_inputs(inputs):
 # ---------------------------------------------------------------------------
 # Portfolio returns and turnover
 # ---------------------------------------------------------------------------
-def leg_returns(rets, hold, decile, months, monthly_rebal):
-    """Monthly leg return (%) and turnover (sum of |weight changes|, buys +
-    sells, as a fraction of the leg). Equal weights at formation; with
-    monthly_rebal=False weights drift with returns until the next July."""
-    c = rets.assign(
-        formation_year=np.where(
-            rets["month"].dt.month >= 7, rets["month"].dt.year, rets["month"].dt.year - 1
-        )
-    )
-    members = hold.loc[hold["decile"] == decile, ["permno", "formation_year"]]
-    c = c.merge(members, on=["permno", "formation_year"])
-    by_month = {m: g.set_index("permno")["ret"] for m, g in c.groupby("month")}
-    r_out, t_out = {}, {}
-    w_prev = pd.Series(dtype=float)
-    for m in months:
-        g = by_month.get(m)
-        if g is None or g.empty:
-            continue
-        if monthly_rebal or m.month == 7 or w_prev.empty:
-            target = pd.Series(1 / len(g), index=g.index)
-        else:
-            target = w_prev.reindex(g.index).fillna(0)
-            target = (
-                target / target.sum() if target.sum() > 0 else pd.Series(1 / len(g), index=g.index)
-            )
-        allid = target.index.union(w_prev.index)
-        dw = (target.reindex(allid, fill_value=0) - w_prev.reindex(allid, fill_value=0)).abs()
-        t_out[m] = dw.sum() if not w_prev.empty else 1.0  # first month: build the leg
-        r_out[m] = float((target * g).sum())
-        grown = target * (1 + g)
-        w_prev = grown / grown.sum()
-    return pd.Series(r_out) * 100, pd.Series(t_out)
-
-
-def net(gross, tl, ts, one_way, borrow):
-    return gross - 100 * one_way * (tl + ts) - 100 * borrow / 12
-
-
 def breakeven(f, lo=0.0, hi=0.5):
     """Smallest cost x in [lo, hi] at which f(x) (an alpha) reaches zero."""
     for _ in range(60):
@@ -330,6 +275,7 @@ def main():
         "4_leg_split.csv": pd.DataFrame(legs),
         "5_long_only_vs_iwm.csv": pd.DataFrame(lo_rows),
         "6_turnover.csv": pd.DataFrame(turn_rows),
+        "8_lending_stress.csv": stress_tests(hold, rets, F[C4], A["rl"], A["tl"]),
     }
     for fname, df in outs.items():
         df.to_csv(os.path.join(a.out, fname), index=False)

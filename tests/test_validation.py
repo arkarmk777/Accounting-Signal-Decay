@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 import build
-from research import inputs, market, risk, validation
+from research import demo, inputs, market, risk, validation
 from research import r2000_yz as yz
 
 
@@ -114,34 +114,8 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual((later.months, later["rank"]), (36, 2))
 
     def test_synthetic_portfolios_to_chart(self):
-        rng = np.random.default_rng(571)
-        months = pd.period_range("2014-07", periods=48, freq="M")
-        crsp = pd.DataFrame(
-            {
-                "month": months.repeat(100),
-                "permno": np.tile(np.arange(100), 48),
-                "ret": rng.normal(0, 0.01, 4800),
-                "me_lag": 100,
-            }
-        )
-        panel = pd.DataFrame(
-            {"permno": np.tile(np.arange(100), 4), "t": np.repeat(np.arange(2014, 2018), 100)}
-        )
-        spreads = {}
-        for signal in yz.MAIN:
-            panel[signal] = rng.normal(size=len(panel))
-            ew, _ = yz.port_returns(crsp, yz.legs(panel, signal))
-            spreads[signal] = (ew[10] - ew[1]) * yz.SGN[signal]
-        r = pd.DataFrame(spreads)
-        f = self.f.loc[months]
-        obs, maxima, _ = yz.bootstrap(r, f, validation.C4, 50)
-        scores = pd.DataFrame(
-            {
-                "signal": r.columns,
-                "alpha": [yz.nw(r[c], f)[0] for c in r],
-                "adjusted_p": [np.mean(maxima >= abs(t)) for t in obs],
-            }
-        )
+        scores = demo.simulate(draws=50)
+        pd.testing.assert_frame_equal(scores, demo.simulate(draws=50))
         with TemporaryDirectory() as folder:
             path = Path(folder) / "signals.csv"
             scores.to_csv(path, index=False)
