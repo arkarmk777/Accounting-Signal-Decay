@@ -1,6 +1,0 @@
-# Research pipeline and numerical tests, Python 3.12
-numpy==2.3.5
-pandas==2.2.3
-scipy==1.17.0
-matplotlib==3.10.8
-statsmodels==0.15.0
