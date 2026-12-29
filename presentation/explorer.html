@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounting signals | Small-cap equity research</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142f40;--muted:#486273;--green:#007866;--line:#d9e2e4;--paper:#f4f7f6;--red:#a83d27}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1140px,92%);margin:auto}
+header{background:var(--ink);color:white;padding:32px 0 36px;border-top:5px solid #60d6b6}
+h1,h2,p{margin:0}h1{font:normal clamp(33px,4.5vw,58px)/1.16 Georgia,serif;letter-spacing:-1.2px;margin:12px 0}
+header p{color:#d6e5e9;max-width:850px} .tag{letter-spacing:2px;text-transform:uppercase;font-weight:700;font-size:12px;color:var(--green)}
+header .tag{color:#73dfc5}
+h2{font:normal 29px/1.2 Georgia,serif;margin:6px 0 12px}
+.row, .metrics{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.row{justify-content:space-between}.controls{display:flex;gap:12px;flex-wrap:wrap}
+label{display:grid;gap:5px;font-weight:600;font-size:14px}
+select{border:1px solid #a9bfc5;border-radius:6px;padding:9px 26px 9px 12px;background:white;color:var(--ink);font:inherit}
+section{margin:32px 0}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.metrics div{background:white;padding:16px 22px;height:100%;color:var(--muted);font-size:14px}
+strong{display:block;color:var(--ink);font-size:clamp(25px,3vw,37px);letter-spacing:-1px;line-height:1.35}
+.panel{border:1px solid var(--line);background:white;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:14px}
+th,td{padding:9px 15px;border-bottom:1px solid #e6eded}
+th{font-size:13px;background:#e9eff0;color:#38505e}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-weight:600}td small{display:inline-block;width:40px;font-size:12px;color:var(--muted)}
+tbody tr:hover{background:#f3f7f9}.pass{background:#e2f5ef;color:#005f51}
+.plot{width:36%;min-width:140px}
+.track{position:relative;height:14px;background:linear-gradient(to right,transparent calc(50% - 1px),#96aeb5 calc(50% - 1px),#96aeb5 50%,transparent 50%)}
+.bar{position:absolute;height:100%;border-radius:2px}
+.note{font-size:14px;color:var(--muted);margin:12px 0}
+.scroll{overflow:auto}
+#case{display:grid;grid-template-columns:1.2fr 1fr;padding:26px;gap:32px}
+.tuner{background:#eef5f3;border-radius:8px;padding:20px;display:grid;gap:15px}
+input{width:100%;accent-color:var(--green);margin:4px 0}output{font-weight:bold}
+#net{font-size:44px;color:var(--green);margin:18px 0 0}
+footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);font-size:14px}
+a{color:var(--green)} button{color:var(--green);background:transparent;cursor:pointer;font:inherit;border:0;text-decoration:underline}
+@media(max-width:720px){
+#case{grid-template-columns:1fr;gap:12px;padding:16px}
+.metrics div{padding:10px;font-size:12px}.plot{display:none}
+td,th{padding:8px 5px;font-size:12px}td small{display:none}header{padding:22px 0}
+strong{font-size:22px}label,select{font-size:13px}select{padding:8px 4px}.controls{gap:7px}
+h2{font-size:25px}section{margin:22px 0}
+}
+</style>
+</head>
+<body>
+<header><div>
+<div class="tag">Empirical asset pricing &nbsp; / &nbsp; 2014–2025</div>
+<h1>Which accounting signals held up?</h1>
+<p>Twenty long–short portfolios put published accounting signals to the test. In the small-cap proxy, only one equal-weighted signal passed the 5% multiple-testing threshold.</p>
+</div></header>
+<main>
+<section aria-label="Signal comparison">
+<div class="row">
+<div><div class="tag">01 &nbsp; / &nbsp; Signal comparison</div><h2>Monthly four-factor alpha</h2></div>
+<div class="controls">
+<label>Stock universe<select id="universe">
+<option value="r2000">Russell 2000 proxy</option><option value="r1000">Largest 1,000</option>
+<option value="micro">Microcaps</option><option value="all">All eligible stocks</option></select></label>
+<label>Stock weights<select id="weight"><option value="ew">Equal</option><option value="vw">Market value</option></select></label>
+</div></div>
+<div class="metrics" aria-live="polite">
+<div>Composite alpha<strong id="alpha"></strong><span id="tstat"></span></div>
+<div>Positive signals<strong id="positive"></strong>In the published direction</div>
+<div>Adjusted p &lt; 0.05<strong id="passed"></strong>10,000 bootstrap draws</div>
+</div>
+<p id="explain" class="note"></p>
+<div class="panel scroll" tabindex="0" aria-label="Signal estimates sorted by alpha">
+<table><thead><tr><th>Signal</th><th class="plot">−2% to +2% per month</th><th>Alpha</th><th>NW t</th><th>Adj. p</th></tr></thead>
+<tbody id="scores"></tbody></table></div>
+<p class="note">Each portfolio buys one extreme of the accounting ratio and shorts the other. The direction follows the paper. Green rows pass the family-wise test. Newey–West t-statistics use four lags. The bootstrap uses the largest absolute OLS t-statistic in each draw.</p>
+</section>
+<section id="case" class="panel">
+<div>
+<div class="tag">02 &nbsp; / &nbsp; Cost sensitivity</div>
+<h2>How much does it cost to short?</h2>
+<p>For the Russell 2000 proxy, DPACT/PPENT measures accumulated depreciation relative to net property, plant and equipment. The strategy buys firms with higher ratios and shorts those with lower ratios. With annual rebalancing, the short side accounts for about 78% of gross alpha.</p>
+<strong id="net" aria-live="polite"></strong>
+<div id="detail"></div>
+<p class="note">This scenario always uses equal weights at each rebalance in the small-cap proxy. The signal was selected in this sample. Borrow fees and trading costs are assumptions. Market impact and financing are excluded.</p>
+</div>
+<div class="tuner">
+<label>Rebalance<select id="rebalance"><option value="annual">Annually</option><option value="monthly">Monthly</option></select></label>
+<label><span class="row">One-way trading cost <output id="costLabel" for="cost"></output></span>
+<input id="cost" type="range" min="0" max="150" step="1" value="50"></label>
+<label><span class="row">Annual borrow fee <output id="feeLabel" for="fee"></output></span>
+<input id="fee" type="range" min="0" max="15" step="0.1" value="0.5"></label>
+<div class="row"><span id="threshold"></span><button id="reset">Reset</button></div>
+</div>
+</section>
+<section aria-label="Interpretation">
+<div class="tag">03 &nbsp; / &nbsp; Interpretation</div>
+<h2>What changes the conclusion?</h2>
+<p><b>The test window matters.</b> The small-cap composite earned an estimated 0.23% monthly alpha for 2014–2025. Starting in 2017, the publication year, leaves the rounded estimate unchanged but lowers the t-statistic from 2.04 to 1.71.</p>
+<p style="margin-top:12px"><b>Industry exposure matters.</b> Sorting stocks within industries lowers the asset-age signal’s gross monthly alpha from 1.13% to 0.80%. The estimate remains positive after accounting for industry composition.</p>
+<p style="margin-top:12px"><b>Rising rates offer little guidance for this signal.</b> The difference in asset-age alpha across rate regimes has a t-statistic of −0.38. The evidence provides little basis for timing the strategy around rate increases.</p>
+</section>
+<footer>QF600 research project · Yan &amp; Zheng (2017), selected signals from Table 6 · CRSP, Compustat, Kenneth French Data Library. The proxy uses company size ranks 1,001–3,000. All figures are historical estimates. The sample begins three years before the publication year.</footer>
+</main>
+<script>
+const data = __DATA__;
+const el = id => document.getElementById(id);
+const pct = x => (x > 0 ? '+' : '') + Number(x).toFixed(2) + '%';
+const names = Object.fromEntries(data.replication.map(r => [r.signal,r.formula.replaceAll(' / ','/')]));
+function update() {
+  const match = r => r.universe === el('universe').value && r.weight === el('weight').value;
+  const rows = data.signals.filter(match).sort((a,b) => b.alpha-a.alpha);
+  const comp = data.composites.find(match), boot = data.bootstrap.find(match);
+  const pass = r => r.adjusted_p !== '' && +r.adjusted_p < .05;
+  el('alpha').textContent = pct(comp.c4_alpha);
+  el('tstat').textContent = 'Newey–West t = ' + (+comp.c4_t).toFixed(2);
+  el('positive').textContent = rows.filter(r=> +r.alpha > 0).length + ' / ' + rows.length;
+  el('passed').textContent = rows.filter(pass).length + ' / ' + boot.n_signals;
+  el('explain').textContent = 'The composite averages 20 portfolios in their published directions. ' +
+    (boot.n_signals < 20 ? 'S30 has incomplete microcap coverage and is excluded from the bootstrap.' :
+     'All 20 signals have 144 monthly observations.');
+  const body = el('scores');
+  body.replaceChildren();
+  rows.forEach(r => {
+    const tr = body.insertRow();
+    if (pass(r)) tr.className = 'pass';
+    const label = tr.insertCell(), code = document.createElement('small');
+    code.textContent = r.signal.toUpperCase();
+    label.append(code, names[r.signal]);
+    const plot = tr.insertCell(), track = document.createElement('div'), bar = document.createElement('div');
+    plot.className = 'plot'; track.className = 'track'; bar.className = 'bar';
+    bar.style.left = 50 + Math.min(0, r.alpha*25) + '%';
+    bar.style.width = Math.abs(r.alpha*25) + '%';
+    bar.style.background = pass(r) ? '#007866' : r.alpha >= 0 ? '#507891' : '#b54d2e';
+    track.append(bar); plot.append(track);
+    tr.insertCell().textContent = pct(r.alpha);
+    tr.insertCell().textContent = (+r.nw_t).toFixed(2);
+    tr.insertCell().textContent = r.adjusted_p === '' ? '—' : (+r.adjusted_p).toFixed(4);
+  });
+}
+function scenario() {
+  const model = data.models[el('rebalance').value];
+  const cost = +el('cost').value, fee = +el('fee').value;
+  const afterTrading = model.gross - model.slope * cost/100;
+  const net = afterTrading - fee/12;
+  el('net').textContent = pct(net);
+  el('net').style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
+  el('costLabel').textContent = cost + ' bps';
+  el('feeLabel').textContent = fee.toFixed(1) + '%';
+  el('detail').textContent = 'Net monthly alpha, from ' + pct(model.gross) + ' gross';
+  el('threshold').textContent = 'Break-even borrow ' + (12 * afterTrading).toFixed(1) + '%/yr';
+}
+for (const id of ['universe','weight']) el(id).onchange = update;
+for (const id of ['rebalance','cost','fee']) el(id).oninput = scenario;
+el('reset').onclick = () => {
+  el('rebalance').value = 'annual'; el('cost').value = 50; el('fee').value = .5; scenario();
+};
+update(); scenario();
+</script>
+</body>
+</html>

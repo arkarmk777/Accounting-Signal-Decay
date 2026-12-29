@@ -1,0 +1,7 @@
+strategy,period,months,c4_alpha,c4_t
+Composite EW (Russell 2000 proxy),2014-2025,144,0.2259132195,2.038701489
+Composite EW (Russell 2000 proxy),"2014-2016 (post-sample, pre-publication)",36,0.175280772,0.8188964023
+Composite EW (Russell 2000 proxy),2017-2025 (post-publication),108,0.2312316385,1.708447209
+DPACT/PPENT EW,2014-2025,144,1.133412177,3.161486407
+DPACT/PPENT EW,"2014-2016 (post-sample, pre-publication)",36,1.820405977,4.258334743
+DPACT/PPENT EW,2017-2025 (post-publication),108,0.9664497289,2.334863108
