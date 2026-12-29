@@ -63,6 +63,7 @@ import argparse
 import os
 import warnings
 import zipfile
+from tempfile import mkdtemp
 
 import matplotlib
 import numpy as np
@@ -72,6 +73,11 @@ from matplotlib.colors import LinearSegmentedColormap
 from scipy.optimize import minimize
 from scipy.stats import norm
 from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+if __package__:
+    from .market import total_returns
+else:
+    from market import total_returns
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -209,8 +215,9 @@ plt.rcParams.update(
 # ---------------------------------------------------------------------------
 def resolve_input(path, out):
     if path.lower().endswith(".zip"):
-        dest = os.path.join(out, "_data")
-        os.makedirs(dest, exist_ok=True)
+        root_dir = os.path.join(out, "_data")
+        os.makedirs(root_dir, exist_ok=True)
+        dest = mkdtemp(dir=root_dir)
         with zipfile.ZipFile(path) as z:
             z.extractall(dest)
         # the zip may contain a folder level
@@ -281,12 +288,7 @@ def load_crsp(folder):
         fmt = "legacy"
         df = df[df["shrcd"].isin([10, 11]) & df["exchcd"].isin([1, 2, 3])].copy()
         df["nyse"] = df["exchcd"].eq(1)
-        df["ret"] = pd.to_numeric(df["ret"], errors="coerce")
-        dl = pd.to_numeric(df.get("dlret"), errors="coerce") if "dlret" in df else np.nan
-        both = df["ret"].notna() & pd.notna(dl)
-        df.loc[both, "ret"] = (1 + df.loc[both, "ret"]) * (1 + dl[both]) - 1
-        only_dl = df["ret"].isna() & pd.notna(dl)
-        df.loc[only_dl, "ret"] = dl[only_dl]
+        df["ret"] = total_returns(df)
 
     dt = pd.to_datetime(df["date"])
     df["month"] = dt.dt.to_period("M")

@@ -25,6 +25,13 @@ Usage:  python r2000_yz.py r2000_data.zip [--out r2000_results] [--boot 10000]
 import argparse
 import os
 import zipfile
+from tempfile import mkdtemp
+import warnings
+
+if __package__:
+    from .market import total_returns
+else:
+    from market import total_returns
 
 import numpy as np
 import pandas as pd
@@ -77,8 +84,9 @@ MODELS = {
 # ---------------------------------------------------------------------------
 def resolve(path, out):
     if path.lower().endswith(".zip"):
-        dest = os.path.join(out, "_data")
-        os.makedirs(dest, exist_ok=True)
+        root_dir = os.path.join(out, "_data")
+        os.makedirs(root_dir, exist_ok=True)
+        dest = mkdtemp(dir=root_dir)
         with zipfile.ZipFile(path) as z:
             z.extractall(dest)
         for root, _, files in os.walk(dest):
@@ -90,7 +98,12 @@ def resolve(path, out):
 
 def load_crsp(folder):
     cols = ["permno", "permco", "date", "ret", "prc", "me", "siccd", "eligible", "common"]
-    df = pd.read_csv(os.path.join(folder, "crsp_monthly.csv"), usecols=cols, low_memory=False)
+    df = pd.read_csv(
+        os.path.join(folder, "crsp_monthly.csv"),
+        usecols=lambda c: c in cols + ["ret_raw", "dlret"],
+        low_memory=False,
+    )
+    df["ret"] = total_returns(df)
     df = df[df["eligible"].astype(str).str.lower().eq("true")]
     df["month"] = pd.to_datetime(df["date"]).dt.to_period("M")
     for c in ["ret", "prc", "me", "siccd"]:
@@ -150,11 +163,11 @@ def panel(crsp, sig, universe, sizes=None):
     return p.rename(columns={"formation_year": "t"})
 
 
-def legs(panel_, signal):
+def legs(panel_, signal, min_stocks=MIN_STOCKS):
     p = panel_[["permno", "t", signal]].dropna()
     out = []
     for t, g in p.groupby("t"):
-        if len(g) < MIN_STOCKS:
+        if len(g) < min_stocks:
             continue
         r = g[signal].rank(method="average")
         dec = np.floor(r * 10 / (len(g) + 1)).astype(int) + 1
@@ -162,6 +175,11 @@ def legs(panel_, signal):
         need = MIN_LEG * len(g)
         low = cnt.index[np.argmax(cnt.cumsum().values >= need)]
         high = cnt.index[::-1][np.argmax(cnt[::-1].cumsum().values >= need)]
+        if low >= high:
+            warnings.warn(
+                f"Skipping {signal} in {t}: tied values prevent disjoint 5% legs", RuntimeWarning
+            )
+            continue
         d = dec.clip(2, 9)
         d[dec <= low] = 1
         d[dec >= high] = 10
@@ -202,36 +220,49 @@ def nw(y, F=None):
     return float(b[0]), float(t[0])
 
 
-def bootstrap(L, F, cols, n_boot, seed=0):
-    """Fama-French (2010) style: residuals under the model with alpha set to 0,
-    months resampled jointly for all signals (keeps cross-correlations).
-    Returns the simulated max |t| and the simulated count of |t| > 1.96."""
+def intercept_stats(x, y, hac=False):
+    """Fit multiple spreads on common regressors. Return intercepts and signed t."""
+    n, k = x.shape
+    inv = np.linalg.inv(x.T @ x)
+    coefficients = inv @ x.T @ y
+    residual = y - x @ coefficients
+    if hac:
+        # Project score vectors onto the intercept before summing Bartlett terms.
+        z = (x @ inv[0])[:, None] * residual
+        variance = (z**2).sum(0)
+        for lag in range(1, NW_LAGS + 1):
+            variance += 2 * (1 - lag / (NW_LAGS + 1)) * (z[lag:] * z[:-lag]).sum(0)
+    else:
+        variance = (residual**2).sum(0) / (n - k) * inv[0, 0]
+    if not np.isfinite(variance).all() or (variance <= 0).any():
+        raise ValueError("Undefined intercept variance. Check the return panel.")
+    return coefficients[0], coefficients[0] / np.sqrt(variance)
+
+
+def bootstrap(L, F, cols, n_boot, seed=0, *, block=1, hac=False):
+    """Resample months jointly under zero alpha. Circular blocks preserve local dependence."""
+    if not L.index.equals(F.index) or not L.index.is_unique or not L.index.is_monotonic_increasing:
+        raise ValueError("Returns and factors need the same ordered, unique months")
+    n = len(L)
+    if not 1 <= block <= n or n_boot < 1 or n <= len(cols) + 1 or L.empty:
+        raise ValueError("Invalid sample, block length or draw count")
+    Y = L.to_numpy(float)
+    X = np.column_stack([np.ones(n), F[cols].to_numpy(float)])
+    if not np.isfinite(Y).all() or not np.isfinite(X).all():
+        raise ValueError("Bootstrap requires complete series")
+    alpha, observed = intercept_stats(X, Y, hac)
+    null = Y - alpha
     rng = np.random.default_rng(seed)
-    Y = L.values
-    X = np.column_stack([np.ones(len(F)), F[cols].values])
-    B = np.linalg.lstsq(X, Y, rcond=None)[0]
-    resid = Y - X @ B
-    Y0 = X[:, 1:] @ B[1:] + resid  # zero-alpha returns
-    T = len(Y)
-    maxt, cnt = np.empty(n_boot), np.empty(n_boot)
+    maxt, cnt = np.empty(n_boot), np.empty(n_boot, dtype=int)
+    offsets = np.arange(block)
     for i in range(n_boot):
-        idx = rng.integers(0, T, T)
-        Xb, Yb = X[idx], Y0[idx]
-        XtX = np.linalg.inv(Xb.T @ Xb)
-        Bb = XtX @ Xb.T @ Yb
-        U = Yb - Xb @ Bb
-        s2 = (U**2).sum(0) / (T - Xb.shape[1])
-        tb = Bb[0] / np.sqrt(s2 * XtX[0, 0])
-        maxt[i], cnt[i] = np.abs(tb).max(), (np.abs(tb) > 1.96).sum()
-    # actual OLS t-stats on the same footing
-    XtX = np.linalg.inv(X.T @ X)
-    U = Y - X @ B
-    s2 = (U**2).sum(0) / (T - X.shape[1])
-    t_act = B[0] / np.sqrt(s2 * XtX[0, 0])
-    return t_act, maxt, cnt
+        starts = rng.integers(n, size=((n + block - 1) // block, 1))
+        idx = (starts + offsets).ravel()[:n] % n
+        _, t = intercept_stats(X[idx], null[idx], hac)
+        maxt[i], cnt[i] = np.abs(t).max(), (np.abs(t) > 1.96).sum()
+    return observed, maxt, cnt
 
 
-# ---------------------------------------------------------------------------
 def run_universe(crsp, sig, F, universe, out, sizes=None):
     p = panel(crsp, sig, universe, sizes)
     rows, LE, LV, DEC = [], {}, {}, {}
@@ -247,6 +278,7 @@ def run_universe(crsp, sig, F, universe, out, sizes=None):
         legn = lab[lab["dec"].isin([1, 10])].groupby(["t", "dec"]).size()
         r = {"signal": s, "avg_stocks": float(n.mean()), "avg_leg": float(legn.mean())}
         for w, ls in [("ew", LE[s]), ("vw", LV[s])]:
+            r[f"{w}_months"] = int(ls.count())
             r[f"{w}_mean"], r[f"{w}_t_mean"] = nw(ls)
             for m, cols in MODELS.items():
                 r[f"{w}_a_{m}"], r[f"{w}_t_{m}"] = nw(ls, F[cols])
@@ -288,6 +320,11 @@ def main():
         os.path.join(folder, "signals_annual.csv"), dtype={"gvkey": str}, parse_dates=["datadate"]
     )
     F = load_factors(folder)
+    if (
+        not F.index.equals(pd.period_range(START, END, freq="M"))
+        or not np.isfinite(F.to_numpy()).all()
+    ):
+        raise ValueError("Expected complete monthly factor coverage for 2014–2025")
     print(f"Factors: {F.index.min()}..{F.index.max()}, {len(F)} months")
 
     sizes = size_groups(crsp)

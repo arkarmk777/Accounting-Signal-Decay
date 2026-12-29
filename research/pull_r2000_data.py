@@ -33,13 +33,14 @@ import numpy as np
 import pandas as pd
 import requests
 import wrds
+from market import normalize_legacy
 
 CRSP_START, CRSP_END = "2012-01-01", "2025-12-31"
 FYEAR_START, FYEAR_END = 2009, 2025  # FY2012 signals need FY2011 lags + 2-yr history
 RANK_YEARS = range(2013, 2026)  # June formation years covering 2014-2025 returns
 OUT = "r2000_data"
 ZIP_NAME = "r2000_data.zip"
-os.makedirs(OUT, exist_ok=True)
+os.makedirs(OUT, exist_ok=False)  # use a fresh directory for each vintage
 
 # ---------------------------------------------------------------------------
 # The 20 selected signals (numbering from Yan & Zheng's 40-signal list)
@@ -342,6 +343,7 @@ def main():
         )
         crsp["eligible"] = crsp["shrcd"].isin([10, 11]) & crsp["exchcd"].isin([1, 2, 3])
         crsp["common"] = crsp["eligible"]
+        normalize_legacy(crsp)
     crsp["month"] = crsp["date"].dt.to_period("M")
     crsp["prc"] = pd.to_numeric(crsp["prc"], errors="coerce").abs()
     crsp["me"] = crsp["prc"] * pd.to_numeric(crsp["shrout"], errors="coerce") / 1000  # $m

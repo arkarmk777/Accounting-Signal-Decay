@@ -2,7 +2,7 @@
 <title>Monthly Carhart alpha of 20 accounting signals</title>
 <rect width="1040" height="446" fill="#f6f9f8" rx="14"/>
 <g font-family="Arial, sans-serif">
-<text x="34" y="39" font-size="26" fill="#142F40" font-weight="700" text-anchor="start">The strongest signal is a measure of asset age</text>
+<text x="34" y="39" font-size="26" fill="#142F40" font-weight="700" text-anchor="start">DPACT / PPENT has the highest estimated alpha</text>
 <text x="34" y="68" font-size="17" fill="#486273" font-weight="400" text-anchor="start">Monthly Carhart alpha   /   Russell 2000 proxy   /   Equal weights   /   Jan 2014 – Dec 2025</text>
 <path d="M80 345.0H1010" stroke="#dce5e5"/>
 <text x="68" y="350.0" font-size="15" fill="#486273" font-weight="400" text-anchor="end">-0.2%</text>
@@ -56,5 +56,5 @@
 <text x="933" y="370" font-size="15" fill="#b54d2e" font-weight="700" text-anchor="middle">S21</text>
 <rect x="964" y="311.00" width="30" height="28.53" fill="#b54d2e" rx="2"/>
 <text x="979" y="370" font-size="15" fill="#b54d2e" font-weight="700" text-anchor="middle">S25</text>
-<text x="34" y="417" font-size="17" fill="#486273" font-weight="400" text-anchor="start">Positive values follow the published direction. Only the green bar passes the 5% family-wise test.</text>
+<text x="34" y="417" font-size="17" fill="#486273" font-weight="400" text-anchor="start">Positive values follow the published direction. Green indicates a family-wise p-value below 0.05.</text>
 </g></svg>

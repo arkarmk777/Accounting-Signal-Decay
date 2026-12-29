@@ -52,6 +52,7 @@ import numpy as np
 import pandas as pd
 import requests
 import wrds
+from market import normalize_legacy
 
 # first June formation year, last calendar year of returns
 PERIODS = {
@@ -78,7 +79,7 @@ def configure(period):
     RANK_YEARS = range(first, last + 1)
     OUT = f"yz_data_{period}"
     ZIP_NAME = f"{OUT}.zip"
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(OUT, exist_ok=False)  # use a fresh directory for each vintage
     print(
         f"Period '{period}': CRSP {CRSP_START} .. {CRSP_END}; "
         f"Compustat FY{FYEAR_START}-FY{FYEAR_END}; formations {first}-{last}"
@@ -431,10 +432,7 @@ def main(period):
         # share codes 10/11 = US-incorporated ordinary common stock (the paper's screen)
         crsp["eligible"] = crsp["shrcd"].isin([10, 11]) & crsp["exchcd"].isin([1, 2, 3])
         crsp["common"] = crsp["eligible"]
-        r = pd.to_numeric(crsp["ret"], errors="coerce")
-        dl = pd.to_numeric(crsp["dlret"], errors="coerce")
-        crsp["ret_raw"] = r
-        crsp["ret"] = np.where(dl.notna(), (1 + r.fillna(0)) * (1 + dl) - 1, r)
+        normalize_legacy(crsp)
     crsp["month"] = crsp["date"].dt.to_period("M")
     crsp["prc"] = pd.to_numeric(crsp["prc"], errors="coerce").abs()
     crsp["me"] = crsp["prc"] * pd.to_numeric(crsp["shrout"], errors="coerce") / 1000  # $m

@@ -6,10 +6,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+if __package__:
+    from .inputs import fingerprint, verify
+else:
+    from inputs import fingerprint, verify
+
 UNIVERSES = ["r2000", "r1000", "micro", "all"]
 
 
 def export(work, out):
+    for archive, stages in [
+        ("r2000_data", ["signals", "costs", "validation", "regimes"]),
+        ("project_data", ["macro"]),
+        ("yz_data_paper", ["history"]),
+    ]:
+        digest = fingerprint(work / (archive + ".zip"))
+        for stage in stages:
+            verify(work, stage, digest)
     out.mkdir(parents=True, exist_ok=True)
 
     def write(name, frame):
@@ -38,6 +51,7 @@ def export(work, out):
                         "universe": universe,
                         "weight": weight,
                         "signal": current.index,
+                        "months": current[f"{weight}_months"],
                         "alpha": current[f"{weight}_c4_aligned"],
                         "nw_t": current[f"{weight}_tc4_aligned"],
                         "adjusted_p": current[f"{weight}_p_fwer"],
@@ -92,7 +106,18 @@ def export(work, out):
             ].assign(model=model[3:-4])
         )
     write("macro", pd.concat(fits))
-    # Deliberately exclude all security-level observations and monthly series.
+    # Only strategy-level diagnostics, with explicit column allowlists.
+    columns_by_table = {
+        "selection": "period start end months portfolio selected rank alpha nw_t",
+        "coverage": "universe weight min_active max_active incomplete_months fixed_count fixed_alpha fixed_t",
+        "sensitivity": "target family series start end months statistic block_months draws seed alpha nw_t observed_t adjusted_p",
+        "benchmark": "months correlation tracking_error_ann_pct",
+        "risk": "scenario period alpha nw_t months mean_pct vol_ann_pct sharpe_ann worst_pct drawdown_pct var95_pct es95_pct end_wealth",
+        "risk_states": "state months mean_pct worst_pct vol_ann_pct",
+        "risk_path": "month wealth drawdown_pct alpha_12 vol_12 sharpe_12 alpha_36 vol_36 sharpe_36",
+    }
+    for name, columns in columns_by_table.items():
+        write(name, pd.read_csv(work / "validation" / (name + ".csv"))[columns.split()])
     for name, path, columns in [
         (
             "windows",

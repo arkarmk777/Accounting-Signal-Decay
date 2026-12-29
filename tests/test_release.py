@@ -45,6 +45,10 @@ class ReleaseTests(unittest.TestCase):
             fee = float(r["borrow_fee"].split("%")[0]) if "%" in r["borrow_fee"] else 0
             expected = model["gross"] - trading * model["slope"] - fee / 12
             self.assertAlmostEqual(expected, float(r["c4_alpha_pct_m"]), places=7)
+            v0, v50, v100 = model["variance"]
+            z = trading / 0.5
+            variance = v0 * (z - 1) * (z - 2) / 2 - v50 * z * (z - 2) + v100 * z * (z - 1) / 2
+            self.assertAlmostEqual(expected / variance**0.5, float(r["t"]), places=7)
 
     def test_break_even(self):
         model = build.cost_model("annual rebalance")
@@ -64,3 +68,73 @@ class ReleaseTests(unittest.TestCase):
             self.assertFalse(
                 fields.intersection({"gvkey", "permno", "permco", "cusip", "ticker", "ret"})
             )
+
+    def test_winner_labels_follow_the_data(self):
+        rows = [
+            r
+            for r in build.read_table("signals")
+            if r["universe"] == "r2000" and r["weight"] == "ew"
+        ]
+        next(r for r in rows if r["signal"] == "s30").update(alpha="1.21", adjusted_p="0.0123")
+        chart = build.chart(rows)
+        for label in ["AQS / SALE has the highest", "AQS / SALE   +1.21%", "adjusted p = 0.0123"]:
+            self.assertIn(label, chart)
+        self.assertNotIn("DPACT", chart)
+
+    def test_sensitivity_designs(self):
+        rows = build.read_table("sensitivity")
+        self.assertEqual(len(rows), 13)
+        self.assertEqual({(r["draws"], r["seed"]) for r in rows}, {("10000", "0")})
+        pvals = {
+            (r["family"], r["start"], r["statistic"], r["block_months"]): float(r["adjusted_p"])
+            for r in rows
+        }
+        self.assertEqual(len(pvals), 13)
+        self.assertEqual(pvals["proxy_ew", "2014-01", "OLS", "1"], 0.0134)
+        self.assertEqual(pvals["proxy_ew", "2014-01", "NW4", "6"], 0.0811)
+        self.assertEqual(pvals["proxy_ew", "2017-01", "OLS", "1"], 0.1897)
+        self.assertEqual(pvals["all_both", "2014-01", "OLS", "1"], 0.092)
+        for r in rows:
+            if r["statistic"] == "NW4":
+                self.assertAlmostEqual(float(r["observed_t"]), float(r["nw_t"]))
+
+    def test_microcap_sample_counts(self):
+        rows = [r for r in build.read_table("signals") if int(r["months"]) != 144]
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertEqual(
+                (row["universe"], row["signal"], row["months"], row["adjusted_p"]),
+                ("micro", "s30", "102", ""),
+            )
+        for c in build.read_table("coverage"):
+            self.assertEqual(int(c["fixed_count"]), 19 if c["universe"] == "micro" else 20)
+
+    def test_retrospective_rank_and_coverage(self):
+        winners = [r for r in build.read_table("selection") if r["portfolio"] == "winner"]
+        self.assertEqual(
+            [(r["selected"], r["months"], r["rank"]) for r in winners],
+            [("s08", "108", "1"), ("s08", "36", "4"), ("s08", "144", "1")],
+        )
+        self.assertEqual(winners[0]["end"], "2022-12")
+        self.assertEqual(winners[1]["start"], "2023-01")
+
+    def test_risk_path_agrees_with_summary(self):
+        rows = build.read_table("risk_path")
+        self.assertEqual(
+            [r["month"] for r in rows],
+            [f"{y}-{m:02d}" for y in range(2014, 2026) for m in range(1, 13)],
+        )
+        net = next(
+            r for r in build.read_table("risk") if r["scenario"] == "net" and r["period"] == "full"
+        )
+        self.assertEqual(net["end_wealth"], rows[-1]["wealth"])
+        self.assertAlmostEqual(float(net["drawdown_pct"]), -20.39292126)
+        peak = 1.0
+        for row in rows:
+            value = float(row["wealth"])
+            peak = max(value, peak)
+            self.assertAlmostEqual(float(row["drawdown_pct"]), 100 * (value / peak - 1), places=6)
+        for window in [12, 36]:
+            for key in ["alpha", "vol", "sharpe"]:
+                self.assertEqual(sum(bool(r[f"{key}_{window}"]) for r in rows), 145 - window)
+        ET.fromstring(build.risk_chart(rows))

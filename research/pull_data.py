@@ -22,7 +22,7 @@ import wrds
 START = "2013-01-01"  # one year before training starts: needed for lags/changes
 END = "2025-12-31"  # fixed sample end, so a later CRSP release cannot lengthen the test period
 OUT = "project_data"
-os.makedirs(OUT, exist_ok=True)
+os.makedirs(OUT, exist_ok=False)
 
 # ---------------------------------------------------------------------------
 # 1. CRSP monthly stock file

@@ -50,12 +50,21 @@ Requires: pandas, numpy, scipy, statsmodels, matplotlib.
 import argparse
 import os
 import zipfile
+from tempfile import mkdtemp
 
 import numpy as np
 import pandas as pd
 
-import macro_model as mm
-from macro_model import C, COVID, plt
+if __package__:
+    from . import macro_model as mm
+    from .market import total_returns
+    from .risk import wealth_path
+else:
+    import macro_model as mm
+    from market import total_returns
+    from risk import wealth_path
+
+C, COVID, plt = mm.C, mm.COVID, mm.plt
 
 SIGNALS = [
     "s01",
@@ -96,8 +105,9 @@ REGIME_INTER = ["dVIX", "dCredit"]
 # ---------------------------------------------------------------------------
 def resolve(path, out):
     if path.lower().endswith(".zip"):
-        dest = os.path.join(out, "_data")
-        os.makedirs(dest, exist_ok=True)
+        root_dir = os.path.join(out, "_data")
+        os.makedirs(root_dir, exist_ok=True)
+        dest = mkdtemp(dir=root_dir)
         with zipfile.ZipFile(path) as z:
             z.extractall(dest)
         for root, _, files in os.walk(dest):
@@ -111,8 +121,9 @@ def build_signal_returns(folder):
     print("Loading CRSP and signals...")
     crsp = pd.read_csv(
         os.path.join(folder, "crsp_monthly.csv"),
-        usecols=["permno", "date", "ret", "prc", "me", "siccd"],
+        usecols=lambda c: c in {"permno", "date", "ret", "prc", "me", "siccd", "ret_raw", "dlret"},
     )
+    crsp["ret"] = total_returns(crsp)
     crsp["month"] = pd.to_datetime(crsp["date"]).dt.to_period("M")
     crsp = crsp.sort_values(["permno", "month"]).drop_duplicates(["permno", "month"])
     mi = crsp["month"].astype("int64")
@@ -262,7 +273,7 @@ def fit_steps(y, car, X, D, mask):
 def perf(r, car):
     r = r.dropna()
     m = mm.ols_hac(r, car.loc[r.index, CARHART])
-    cum = r.cumsum()
+    path = wealth_path(r)
     resid_sd = np.std(m.resid, ddof=len(m.params))
     return {
         "months": len(r),
@@ -272,7 +283,7 @@ def perf(r, car):
         "carhart_alpha_%": m.params["const"],
         "t_alpha": m.tvalues["const"],
         "info_ratio_ann": np.sqrt(12) * m.params["const"] / resid_sd,
-        "max_drawdown_%": float((cum - cum.cummax()).min()),
+        "max_drawdown_%": float(path["drawdown_pct"].min()),
     }
 
 
@@ -342,11 +353,11 @@ def fig_oos(strats, path):
         df = strats[k]
         t = df.index.to_timestamp()
         for c in df.columns:
-            ax.plot(t, df[c].cumsum(), lw=1.4, color=colors[c], label=c)
+            ax.plot(t, (wealth_path(df[c])["wealth"] - 1) * 100, lw=1.4, color=colors[c], label=c)
         ax.axhline(0, color=C["axis"], lw=0.8)
         ax.set_title(k, loc="left", fontsize=9)
         ax.tick_params(axis="x", rotation=30)
-    axes[0].set_ylabel("Cumulative return, % (sum)")
+    axes[0].set_ylabel("Compounded return, %")
     axes[0].legend(loc="upper left")
     fig.suptitle(
         "Figure S2. Out of sample 2023-2025 (fitted on 2014-2022)",

@@ -5,7 +5,13 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from zipfile import ZipFile
+import json
+from tempfile import TemporaryDirectory
+
+if __package__:
+    from .inputs import extract, fingerprint, record, verify
+else:
+    from inputs import extract, fingerprint, record, verify
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -20,9 +26,9 @@ def main():
     )
     parser.add_argument(
         "--stage",
-        choices=["history", "signals", "macro", "regimes", "costs", "all"],
+        choices=["history", "signals", "macro", "regimes", "costs", "validation", "all"],
         default="all",
-        help="regimes requires completed signals",
+        help="regimes needs signals, validation needs signals and costs",
     )
     parser.add_argument(
         "--extended",
@@ -33,6 +39,11 @@ def main():
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
 
+    with TemporaryDirectory(dir=work, prefix="unpack-") as folder:
+        execute(args, work, Path(folder))
+
+
+def execute(args, work, folder):
     def selected(stage):
         return args.stage in ("all", stage)
 
@@ -44,25 +55,39 @@ def main():
     def unpack(stem):
         archive = work / (stem + ".zip")
         if not archive.is_file():
-            parser.error(f"Missing {archive}. See docs/replication.md for input requirements.")
-        with ZipFile(archive) as data:
-            for member in data.infolist():
-                if "/" not in member.filename and member.filename.endswith(".csv"):
-                    data.extract(member, work / stem)
-        return stem
+            raise FileNotFoundError(
+                f"Missing {archive}. See docs/replication.md for input requirements."
+            )
+        return extract(archive, folder / stem)
 
+    def mark(stage):
+        (work / f"{stage}.json").write_text(json.dumps(record(work, stage, digest), indent=2))
+
+    for stage in ["history", "signals", "costs", "regimes", "validation", "macro"]:
+        if selected(stage):
+            (work / f"{stage}.json").unlink(missing_ok=True)
     if selected("history"):
-        run("yz_analysis", unpack("yz_data_paper"), "history")
-    if args.stage in ("all", "signals", "regimes", "costs"):
+        path = unpack("yz_data_paper")
+        digest = fingerprint(work / "yz_data_paper.zip")
+        run("yz_analysis", path, "history")
+        mark("history")
+    if args.stage in ("all", "signals", "regimes", "costs", "validation"):
+        digest = fingerprint(work / "r2000_data.zip")
         data = unpack("r2000_data")
     if selected("signals"):
         run("r2000_yz", data, "--out", "signals", "--boot", "10000")
         run("r2000_robustness", data, "--results", "signals", "--out", "robustness")
+        mark("signals")
     if selected("costs"):
         run("tcost_report", "--full", data, "--inputs", "inputs", "--out", "costs")
+        mark("costs")
+    if selected("regimes") or selected("validation"):
+        verify(work, "signals", digest)
+    if selected("validation"):
+        verify(work, "costs", digest)
+        run("validation", data)
+        mark("validation")
     if selected("regimes"):
-        if not (work / "signals/longshort_ew_r2000.csv").exists():
-            parser.error("Run --stage signals before --stage regimes.")
         for suffix, flags in [("", []), ("_no_covid", ["--drop-covid"])]:
             run(
                 "signal_macro_link",
@@ -86,11 +111,14 @@ def main():
             "--out",
             "figures",
         )
+        mark("regimes")
     if selected("macro"):
         macro = unpack("project_data")
+        digest = fingerprint(work / "project_data.zip")
         split = ["--train-end", "2022-12", "--test-start", "2023-01"]
         if not args.extended:
             run("macro_model", macro, "--out", "S3", *split, "--no-markov")
+            mark("macro")
             return
         run("macro_model", macro, "--out", "S1")
         run("covid_check", macro, "--out", "S2")
@@ -109,6 +137,7 @@ def main():
                 second,
             )
         run("econ_value", macro, "--out", "economic_value")
+        mark("macro")
 
 
 if __name__ == "__main__":

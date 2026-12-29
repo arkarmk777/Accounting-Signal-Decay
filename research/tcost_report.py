@@ -82,6 +82,8 @@ def build_inputs(full, inputs):
         os.path.join(full, "signals_annual.csv"), dtype={"gvkey": str}, parse_dates=["datadate"]
     )
     lab = R.legs(R.panel(crsp, sig, "r2000"), "s08")
+    if lab is None:
+        raise ValueError("No feasible S08 portfolios for cost estimation")
     lab = lab[lab["dec"].isin([1, 10])]
     june = crsp[crsp["month"].dt.month == 6][["permno", "month", "me", "prc"]]
     june = june.assign(t=june["month"].dt.year).drop(columns="month")

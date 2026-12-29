@@ -12,8 +12,12 @@ From July 1963 to December 2013, I sorted eligible US common stocks at the 10th 
 
 1. Rank eligible companies at the end of May by the combined market capitalization of their share classes. Use ranks 1,001–3,000 for the proxy. Repeat the tests in the top 1,000, the microcap tail and the broad eligible universe.
 2. Form portfolios in June using the prior calendar year's fiscal-year-end data. Exclude financial firms, June prices below $1 and firms with fewer than two years on Compustat.
-3. Use average ranks to keep ties together, require at least 50 observations and expand the extreme groups to include at least 5% of the sample on each side. Hold from July through June. Equal weights reset monthly in the main study. Value weights use prior-month capitalization.
+3. Use average ranks to keep ties together, require at least 50 observations and expand the extreme groups to include at least 5% of the sample on each side. Skip a formation group with a warning when ties prevent two disjoint legs of the required size. Hold from July through June. Equal weights reset monthly in the main study. Value weights use prior-month capitalization.
 4. Multiply each high-minus-low return by the sign of the paper's alpha. A positive aligned alpha therefore supports the published direction. Average available aligned returns each month for the composite.
+
+Legacy CRSP returns compound the regular return with the delisting return when both exist. A delisting-only observation keeps that return. If neither exists, the observation stays missing. Legacy pulls preserve the regular return separately to avoid double counting. CIZ monthly total returns already include delistings.
+
+The [proxy check](../evidence/benchmark.csv) compares monthly value-weighted proxy returns with IWM. Annualized tracking error is the sample standard deviation of the difference multiplied by the square root of 12. High correlation can coexist with differences in constituents and weights.
 
 The early sample uses percentile cutoffs and the subsequent test uses ranks with a minimum leg size. Universe, dates and sorting conventions all change. The difference between historical and subsequent alphas cannot identify a causal effect of publication. January 2014 starts the post-sample test. January 2017 starts the publication-year sensitivity check.
 
@@ -28,7 +32,17 @@ The bootstrap removes each fitted intercept and resamples months jointly across 
 | How often did random draws produce at least the observed count of one? | 53.29% |
 | How often did the most extreme result reach the observed maximum absolute t of 3.465? | 1.34% |
 
-A single nominal discovery was common under the null. A discovery that extreme was unusual. The family-wise adjustment covers these 20 signals separately for each universe and weighting. It excludes the broader search that led to their publication. The microcap bootstrap uses 19 complete histories because S30 has missing months. Its blank adjusted p-value indicates insufficient coverage.
+A single nominal discovery was common under the null. A discovery that extreme was unusual. The family-wise adjustment covers these 20 signals separately for each universe and weighting. It excludes the broader search that led to their publication. The microcap bootstrap uses 19 complete histories because S30 has missing months. Its blank adjusted p-value indicates insufficient coverage. S30 has 102 observations in microcaps. The equal-weighted microcap composite averages 19 or 20 signals each month and earns 0.586% monthly alpha (t = 2.31). Holding [19 complete signals](../evidence/coverage.csv) throughout produces 0.542% (t = 2.15).
+
+### How much does the test design matter?
+
+The [sensitivity table](../evidence/sensitivity.csv) reports the fraction of null maxima at least as large as the absolute observed S08 statistic. Each design starts with seed 0 and takes 10,000 draws. The comparisons are exploratory and share the same observations.
+
+- **Dependence over time.** Resample blocks of 1, 3, 6 or 12 consecutive months. Choose each starting month uniformly with replacement, wrap at the sample end and truncate to the original length. Each draw applies the same indices to the factors and all zero-alpha series. Repeat the OLS test from 2014 and from 2017.
+- **Choice of statistic.** For individual months and six-month blocks, also use a four-lag Newey–West t-statistic in the observed sample and every simulated sample. The adjusted p-values increase to 0.0750 and 0.0811.
+- **Size of the search.** Test the equal-weighted S08 estimate against the maximum across both weighting schemes in the proxy (40 series, p = 0.0292) and across all universes and weights (158 complete series, p = 0.0920). The separate value-weighted test changes the target and uses its own 20-series family (p = 0.1006).
+
+None of these adjustments covers every choice made during the study or the original paper's signal search.
 
 ## 4. Test alternative explanations
 
@@ -50,6 +64,22 @@ With returns and fee rates expressed in percentage points and turnover as a frac
 net spread = gross spread − one-way cost × (long turnover + short turnover) − annual borrow fee / 12
 ```
 
-The [research engine](../research/tcost_report.py) fits the regression on each net return series. For a fixed sample and design matrix, the OLS intercept is linear in returns. The offline explorer recovers the trading-cost slope from the gross and 50-basis-point cases and subtracts the constant monthly borrow fee. Automated tests check all 26 saved scenarios. At 50 basis points one-way, the annual strategy's estimated alpha reaches zero at an 11.58% annual borrow fee. Statistical significance weakens much earlier.
+The [research engine](../research/tcost_report.py) fits the regression on each net return series. For a fixed sample and design matrix, the OLS intercept is linear in returns. The offline explorer recovers the trading-cost slope from the gross and 50-basis-point cases and subtracts the constant monthly borrow fee. With the same regressors, residuals vary linearly with trading costs and a constant borrow fee changes only the intercept. The Newey–West variance of the intercept is therefore quadratic in trading cost. The explorer recovers that curve from the 0, 50 and 100 basis point scenarios. Automated tests compare both alpha and t against all 26 saved scenarios. At 50 basis points one-way, the annual strategy's estimated alpha reaches zero at an 11.58% annual borrow fee. Statistical significance weakens much earlier.
 
 Borrow fees are constant assumptions. The simulation omits hard-to-borrow constraints, recalls, capacity, financing, market impact and taxes. The strongest signal was selected using the test window itself. A credible next step is to freeze the rules and evaluate a fresh sample with stock-specific lending quotes and contemporaneous data vintages.
+
+## 6. Check selection over time
+
+[Rank the 20 signals](../evidence/selection.csv) by their sign-aligned monthly Carhart intercept in the equal-weighted proxy over January 2014–December 2022. Break exact ties by signal ID. Hold the selected rule fixed and evaluate it over January 2023–December 2025. The later rank describes how the original winner compared with the other 19 signals. No reselection takes place. Also compare the equal-weighted composite with and without this winner in each window.
+
+This test uses gross monthly rebalancing. S08 ranked first during selection and fourth during the subsequent 36 months. The original research already examined all 144 months. This retrospective split cannot establish how a decision made in real time would have performed.
+
+## 7. Measure portfolio risk
+
+The [risk scenarios](../evidence/risk.csv) use annual S08 rebalancing. Compare gross returns with two net spreads at 50 basis points one-way and either 0.5% or 2% annual borrow. The later window slices the ongoing strategy and resets the starting wealth to $1. It carries the existing positions into January 2023 without charging another opening trade.
+
+- **Capital.** Assume one dollar long and one dollar short per dollar of capital. Each leg resets its notional monthly at no extra cost while weights within the leg drift between annual resets. Multiply wealth by one plus the monthly spread in decimal units. Drawdown equals current wealth divided by the highest wealth so far, minus one. Include the starting balance in the peak.
+- **Dispersion.** Annualized volatility equals the sample monthly standard deviation times the square root of 12. The Sharpe ratio uses the mean monthly spread divided by its standard deviation, multiplied by the square root of 12. The spread is already self-financing, so no additional cash return is deducted.
+- **Tail losses.** Monthly historical 95% value at risk is the negative fifth percentile of returns. Expected shortfall is the negative average of returns at or below that percentile. The short window has very few observations in its tail.
+- **Rolling estimates.** The [monthly path](../evidence/risk_path.csv) uses 0.5% annual borrow. Each estimate uses the trailing 12 or 36 observations through that month. Shorter histories stay blank. A 12-month Carhart regression estimates five parameters with only 12 observations, so individual points can be noisy.
+- **Market conditions.** [State averages](../evidence/risk_states.csv) split the same months by the lagged bill-rate change and separately by the sign of contemporaneous market excess returns. These are descriptive comparisons. The market return becomes known only at month-end.

@@ -106,27 +106,12 @@ def industry_neutral_legs(p, signal):
     for ind, g in p.groupby("ind"):
         if ind == "Money":
             continue
-        g = g[["permno", "t", signal]].dropna()
-        for t, gt in g.groupby("t"):
-            if len(gt) < MIN_IND:
-                continue
-            lab = _legs_one(gt, signal)
-            out.append(lab.assign(t=t))
+        lab = yz.legs(g, signal, min_stocks=MIN_IND)
+        if lab is not None:
+            out.append(lab)
+    if not out:
+        raise ValueError(f"No industry with feasible legs for {signal}")
     return pd.concat(out)
-
-
-def _legs_one(g, signal):
-    """r2000_yz.legs for a single year without its 50-stock minimum."""
-    r = g[signal].rank(method="average")
-    dec = np.floor(r * 10 / (len(g) + 1)).astype(int) + 1
-    cnt = dec.value_counts().sort_index()
-    need = yz.MIN_LEG * len(g)
-    low = cnt.index[np.argmax(cnt.cumsum().values >= need)]
-    high = cnt.index[::-1][np.argmax(cnt[::-1].cumsum().values >= need)]
-    d = dec.clip(2, 9)
-    d[dec <= low] = 1
-    d[dec >= high] = 10
-    return pd.DataFrame({"permno": g["permno"].values, "dec": d.values})
 
 
 def alpha_row(label, y, F):
